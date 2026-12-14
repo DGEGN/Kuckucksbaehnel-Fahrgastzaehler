@@ -20,13 +20,12 @@ import {
 // Firestore-Sicherheitsregeln (siehe firestore.rules / README.md).
 // ---------------------------------------------------------
 const firebaseConfig = {
-  apiKey: "AIzaSyCpfHTMh8zx2hmcxjF-ayIjW0lFtJcBtSM",
-  authDomain: "kuckuck-fahrkarten.firebaseapp.com",
-  databaseURL: "https://kuckuck-fahrkarten-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "kuckuck-fahrkarten",
-  storageBucket: "kuckuck-fahrkarten.firebasestorage.app",
-  messagingSenderId: "732559401683",
-  appId: "1:732559401683:web:dbfb8ef56c85c73de46a26"
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  projectId: "DEIN_PROJEKT",
+  storageBucket: "DEIN_PROJEKT.appspot.com",
+  messagingSenderId: "DEINE_SENDER_ID",
+  appId: "DEINE_APP_ID"
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
@@ -1062,20 +1061,66 @@ async function saveWagenEdit() {
 
 function subscribeToExistingTrips() {
   existingTripsList.innerHTML = '<p class="trip-empty">Lade Fahrten…</p>';
-  const q = query(collection(db, "fahrten"), orderBy("fahrtag", "desc"), limit(15));
+  const q = query(collection(db, "fahrten"), orderBy("fahrtag", "desc"), limit(60));
   unsubSetupList = onSnapshot(q, renderExistingTrips, () => {
     existingTripsList.innerHTML = '<p class="trip-empty">Fahrten konnten nicht geladen werden.</p>';
   });
 }
 
+// Zeigt direkt nur Fahrten von heute ±2 Tagen; zukünftige und vergangene
+// lassen sich per Knopf ein- bzw. ausblenden.
+const TRIP_WINDOW_DAYS = 2;
+let lastTripsSnap = null;
+const showTripGroups = { future: false, past: false };
+
+function tripDayDiff(fahrtagStr) {
+  const toUtc = (iso) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((toUtc(fahrtagStr) - toUtc(todayISO())) / 86400000);
+}
+
 function renderExistingTrips(snap) {
+  if (snap) lastTripsSnap = snap; else snap = lastTripsSnap;
+  if (!snap) return;
   if (snap.empty) {
     existingTripsList.innerHTML = '<p class="trip-empty">Noch keine Fahrten angelegt.</p>';
     if (currentUser?.rolle !== "betrachter") setNewTripVisible(true);
     return;
   }
-  existingTripsList.innerHTML = "";
+  const future = [], current = [], past = [];
   snap.forEach((docSnap) => {
+    const diff = tripDayDiff(docSnap.data().fahrtag || todayISO());
+    if (diff > TRIP_WINDOW_DAYS) future.push(docSnap);
+    else if (diff < -TRIP_WINDOW_DAYS) past.push(docSnap);
+    else current.push(docSnap);
+  });
+
+  existingTripsList.innerHTML = "";
+  const addToggle = (key, count, labelShow, labelHide) => {
+    if (!count) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "trip-group-toggle";
+    btn.setAttribute("aria-expanded", String(showTripGroups[key]));
+    btn.textContent = showTripGroups[key] ? labelHide : `${labelShow} (${count})`;
+    btn.addEventListener("click", () => { showTripGroups[key] = !showTripGroups[key]; renderExistingTrips(); });
+    existingTripsList.appendChild(btn);
+  };
+
+  addToggle("future", future.length, "▾ Zukünftige Fahrten einblenden", "▴ Zukünftige Fahrten ausblenden");
+  if (showTripGroups.future) future.forEach(renderTripItem);
+  if (!current.length) {
+    const p = document.createElement("p");
+    p.className = "trip-empty";
+    p.textContent = `Keine Fahrten von heute ±${TRIP_WINDOW_DAYS} Tagen.`;
+    existingTripsList.appendChild(p);
+  }
+  current.forEach(renderTripItem);
+  addToggle("past", past.length, "▾ Vergangene Fahrten einblenden", "▴ Vergangene Fahrten ausblenden");
+  if (showTripGroups.past) past.forEach(renderTripItem);
+}
+
+function renderTripItem(docSnap) {
+  {
     const d = docSnap.data();
     const total = computeTotal(d);
     const seats = clamp0(d.sitzplaetze);
@@ -1112,7 +1157,7 @@ function renderExistingTrips(snap) {
     }
 
     existingTripsList.appendChild(item);
-  });
+  }
 }
 
 function confirmDeleteFahrt(docId, data) {

@@ -472,4 +472,8 @@ Bedienoberfläche.
 
 ## Ton bei 100 % Belegung
 
-Beim Erreichen von 100 % wird `assets/sounds/voll-besetzt.mp3` (Schulgong, ca. 5 Sekunden) abgespielt. Zum Austauschen einfach die Datei ersetzen (gleicher Name). Schlägt das Abspielen fehl, ertönt ein einfacher Piepton. Wird das Popup mit „OK“ geschlossen, stoppt der Ton sofort.
+Beim Erreichen von 100 % wird `assets/sounds/voll-besetzt.mp3` (Schulgong, ca. 5 Sekunden) in Dauerschleife abgespielt, bis das Popup geschlossen wird. Zum Austauschen einfach die Datei ersetzen (gleicher Name). Schlägt das Abspielen fehl, ertönt ein einfacher Piepton. Sobald das Popup verschwindet (auch bei Fahrtwechsel oder Zurücksetzen), stoppt der Ton sofort.
+
+## Fahrtenliste (Fahrt beitreten)
+
+Direkt sichtbar sind nur Fahrten von **heute ±2 Tagen**. Zukünftige und vergangene Fahrten lassen sich über die Knöpfe oberhalb bzw. unterhalb der Liste ein- und ausblenden (mit Anzahl der versteckten Fahrten). Geladen werden die jüngsten 60 Fahrten.
