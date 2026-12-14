@@ -6,7 +6,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot,
   increment, collection, addDoc, serverTimestamp, query,
-  orderBy, limit, deleteDoc, getDocs
+  orderBy, limit, deleteDoc, getDocs, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
@@ -20,13 +20,12 @@ import {
 // Firestore-Sicherheitsregeln (siehe firestore.rules / README.md).
 // ---------------------------------------------------------
 const firebaseConfig = {
-  apiKey: "AIzaSyCpfHTMh8zx2hmcxjF-ayIjW0lFtJcBtSM",
-  authDomain: "kuckuck-fahrkarten.firebaseapp.com",
-  databaseURL: "https://kuckuck-fahrkarten-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "kuckuck-fahrkarten",
-  storageBucket: "kuckuck-fahrkarten.firebasestorage.app",
-  messagingSenderId: "732559401683",
-  appId: "1:732559401683:web:dbfb8ef56c85c73de46a26"
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  projectId: "DEIN_PROJEKT",
+  storageBucket: "DEIN_PROJEKT.appspot.com",
+  messagingSenderId: "DEINE_SENDER_ID",
+  appId: "DEINE_APP_ID"
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
@@ -106,7 +105,6 @@ function clamp0(n) { return Math.max(0, n || 0); }
 let WAGEN = [];
 let unsubWagenKatalog = null;
 let sitzplatzReservePct = 0; // globaler Sitzplatz-Puffer in Prozent (0-99), von Admins gepflegt
-let onlineKontingent = 0; // feste Platzanzahl für online verkaufte Tickets (alle Ansichten)
 let neustadtReserveFuerLambrecht = 0; // feste Platzanzahl, die in Neustadt für Lambrecht freigehalten wird
 let unsubEinstellungen = null;
 let editingWagenId = null; // null = Neuanlage im Admin-Bereich, sonst Bearbeiten-Modus
@@ -161,7 +159,6 @@ const adminWagenInfo = el("adminWagenInfo");
 const adminWagenError = el("adminWagenError");
 const adminPufferPctInput = el("adminPufferPct");
 const adminLambrechtReserveInput = el("adminLambrechtReserve");
-const adminOnlineKontingentInput = el("adminOnlineKontingent");
 const adminPufferSaveBtn = el("adminPufferSaveBtn");
 const adminPufferInfo = el("adminPufferInfo");
 const adminPufferError = el("adminPufferError");
@@ -313,6 +310,8 @@ let numpadOnConfirm = null;
 let latestHistoryRows = [];
 let currentTripData = null;   // letzter bekannter Snapshot-Inhalt der aktiven Fahrt
 let unsubReservierungen = null;
+let unsubOnline = [];            // Listener auf die Online-Tickets der Kassenapp
+let onlineByStandort = {};       // Personen je Standort-Dokument
 let currentReservations = [];   // vorreservierte Gruppen der aktiven Fahrt
 let reservedSum = 0;            // Summe der noch nicht bestätigten Reservierungen
 let pendingNewTripReservations = []; // Reservierungen, die beim Anlegen einer neuen Fahrt gesammelt werden
@@ -526,10 +525,11 @@ async function doLogout() {
     if (unsubSetupList) { unsubSetupList(); unsubSetupList = null; }
     if (unsubAdminList) { unsubAdminList(); unsubAdminList = null; }
     if (unsubReservierungen) { unsubReservierungen(); unsubReservierungen = null; }
+    stopOnlineTickets();
     if (unsubWagenKatalog) { unsubWagenKatalog(); unsubWagenKatalog = null; }
     if (unsubEinstellungen) { unsubEinstellungen(); unsubEinstellungen = null; }
     docRef = null; currentTripData = null; session = null; currentUser = null;
-    currentReservations = []; reservedSum = 0; WAGEN = []; sitzplatzReservePct = 0; neustadtReserveFuerLambrecht = 0; onlineKontingent = 0;
+    currentReservations = []; reservedSum = 0; WAGEN = []; sitzplatzReservePct = 0; neustadtReserveFuerLambrecht = 0;
     fullOverlay.classList.add("hidden");
     await signOut(auth);
     showOnly(roleChoiceScreen);
@@ -787,8 +787,6 @@ function subscribeToEinstellungen() {
     const data = snap.exists() ? snap.data() : {};
     sitzplatzReservePct = clamp0(data.sitzplatzReservePct);
     neustadtReserveFuerLambrecht = clamp0(data.neustadtReserveFuerLambrecht);
-    onlineKontingent = clamp0(data.onlineKontingent);
-    if (adminOnlineKontingentInput) adminOnlineKontingentInput.value = onlineKontingent;
     if (adminPufferPctInput) adminPufferPctInput.value = sitzplatzReservePct;
     if (adminLambrechtReserveInput) adminLambrechtReserveInput.value = neustadtReserveFuerLambrecht;
     // Bereits sichtbare Wagen-Summen mit dem aktuellen Puffer neu berechnen
@@ -812,18 +810,12 @@ async function saveSitzplatzReserve() {
     adminPufferError.textContent = "Die Platzreserve für Lambrecht darf nicht negativ sein.";
     return;
   }
-  const online = parseInt(adminOnlineKontingentInput?.value, 10) || 0;
-  if (online < 0) {
-    adminPufferError.textContent = "Das Online-Kontingent darf nicht negativ sein.";
-    return;
-  }
   adminPufferSaveBtn.disabled = true;
   adminPufferSaveBtn.textContent = "Speichert…";
   try {
     await setDoc(doc(db, "einstellungen", "global"), {
       sitzplatzReservePct: pct,
-      neustadtReserveFuerLambrecht: lambrechtReserve,
-      onlineKontingent: online
+      neustadtReserveFuerLambrecht: lambrechtReserve
     }, { merge: true });
     adminPufferInfo.textContent = "Gespeichert.";
   } catch (err) {
@@ -1316,6 +1308,7 @@ function enterApp() {
 
   subscribeToTrip();
   subscribeToReservierungen();
+  subscribeToOnlineTickets();
   startArchivWatch();
 }
 
@@ -1395,6 +1388,7 @@ function leaveApp() {
   if (unsubActivity) unsubActivity();
   if (unsubHistory) unsubHistory();
   if (unsubReservierungen) { unsubReservierungen(); unsubReservierungen = null; }
+  stopOnlineTickets();
   stopArchivWatch();
   docRef = null;
   currentTripData = null;
@@ -1524,10 +1518,8 @@ function renderCounts() {
   // anderen Standorten sehen davon nichts (bewusst so gewählt).
   const standortReserve = session?.standort === "neustadt" ? clamp0(neustadtReserveFuerLambrecht) : 0;
   // Reservierte Plätze gelten als "schon vergeben", auch bevor die Gruppe da ist.
-  // Das Online-Ticket-Kontingent gilt überall (alle Standorte, auch Betrachter).
-  const onlineReserve = clamp0(onlineKontingent);
-  const free = seats - total - reserviert - standortReserve - onlineReserve;
-  const pct = seats > 0 ? (total + reserviert + standortReserve + onlineReserve) / seats : 0;
+  const free = seats - total - reserviert - standortReserve;
+  const pct = seats > 0 ? (total + reserviert + standortReserve) / seats : 0;
   const info = warningLevelInfo(pct, free);
 
   if (info.level === "100" && lastWarnLevel !== "100") {
@@ -1567,6 +1559,54 @@ function applyConnStatus(el, state) {
 // ---------------------------------------------------------
 // Vorreservierte Gruppen
 // ---------------------------------------------------------
+// ---------------------------------------------------------
+// Online-Tickets, die in der Kassenapp ausgegeben wurden (nur Anzeige, wird
+// NICHT von "Frei" abgezogen – die Kassenapp erhöht dafür bereits die Zähler
+// dieser Fahrt). Pfad: verkaeufe/{Fahrtag}_{standort}/eintraege mit
+// zahlweise == "online". Familientickets zählen 4 Personen.
+// ---------------------------------------------------------
+const ONLINE_STANDORTE = ["neustadt", "lambrecht", "elmstein"];
+
+function stopOnlineTickets() {
+  unsubOnline.forEach((u) => { try { u(); } catch (e) { /* ignorieren */ } });
+  unsubOnline = []; onlineByStandort = {};
+  renderOnlineTickets();
+}
+
+function subscribeToOnlineTickets() {
+  stopOnlineTickets();
+  if (!session?.fahrtag) return;
+  ONLINE_STANDORTE.forEach((st) => {
+    const q = query(
+      collection(db, "verkaeufe", `${session.fahrtag}_${st}`, "eintraege"),
+      where("zahlweise", "==", "online")
+    );
+    const unsub = onSnapshot(q, (snap) => {
+      let n = 0;
+      snap.forEach((d) => {
+        const e = d.data();
+        n += clamp0(e.anzahl) * (/famil/i.test(String(e.ticket || "")) ? 4 : 1);
+      });
+      onlineByStandort[st] = n;
+      renderOnlineTickets();
+    }, () => { /* keine Leserechte / keine Daten: Anzeige bleibt ausgeblendet */ });
+    unsubOnline.push(unsub);
+  });
+}
+
+function renderOnlineTickets() {
+  const sum = Object.values(onlineByStandort).reduce((a, b) => a + b, 0);
+  const show = sum > 0;
+  const set = (boxId, numId) => {
+    const box = el(boxId), num = el(numId);
+    if (!box || !num) return;
+    num.textContent = sum;
+    box.classList.toggle("hidden", !show);
+  };
+  set("onlineTicketsInfo", "onlineTicketsCount");
+  set("viewerOnlineInfo", "viewerOnlineCount");
+}
+
 function subscribeToReservierungen() {
   const q = query(collection(docRef, "reservierungen"), orderBy("erstellt", "asc"));
   unsubReservierungen = onSnapshot(q, (snap) => {

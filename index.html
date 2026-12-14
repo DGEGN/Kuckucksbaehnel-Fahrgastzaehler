@@ -312,18 +312,8 @@
       <span class="admin-puffer-percent">Plätze</span>
     </div>
 
-    <h2 class="trip-heading admin-reserve-heading">Sitzplatzkontingent für Online-Tickets</h2>
-    <p class="trip-hint">
-      Feste Anzahl Sitzplätze, die für online verkaufte Tickets freigehalten
-      wird. Sie wird in <strong>allen</strong> Ansichten (alle Standorte und
-      Betrachter) von "Frei" abgezogen und gilt für alle Fahrten.
-    </p>
     <div class="admin-puffer-row">
-      <input type="number" id="adminOnlineKontingent" min="0" step="1" value="0">
-      <span class="admin-puffer-percent">Plätze</span>
-    </div>
-    <div class="admin-puffer-row">
-      <button type="button" id="adminPufferSaveBtn" class="btn btn-brass btn-small">Alle Einstellungen speichern</button>
+      <button type="button" id="adminPufferSaveBtn" class="btn btn-brass btn-small">Speichern</button>
     </div>
     <p id="adminPufferInfo" class="setup-info"></p>
     <p id="adminPufferError" class="setup-error"></p>
@@ -394,6 +384,7 @@
       <span id="seatsFree" class="seats-value seats-value-mono">0</span>
     </div>
   </section>
+  <p id="onlineTicketsInfo" class="online-tickets-info hidden">🎫 Davon Online-Tickets (aus der Kassenapp): <strong id="onlineTicketsCount">0</strong> Personen</p>
 
   <div class="seats-edit-row">
     <button type="button" id="editSeatsBtn" class="link-btn">Sitzplätze / Wagen nachträglich bearbeiten</button>
@@ -530,6 +521,7 @@
         <span id="viewerFree" class="viewer-seat-value">0</span>
       </div>
     </div>
+    <p id="viewerOnlineInfo" class="online-tickets-info viewer-online-info hidden">🎫 Davon Online-Tickets: <strong id="viewerOnlineCount">0</strong> Personen</p>
     <div id="viewerWarning" class="viewer-warning hidden"></div>
   </main>
 </div>

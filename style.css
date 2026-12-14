@@ -876,6 +876,13 @@ html[data-theme="classic"] .footer {
   padding-top: 6px;
 }
 html[data-theme="classic"] .footer-hint { font-size: 0.78rem; color: var(--ink-soft); }
+html[data-theme="classic"] .online-tickets-info {
+  margin: 6px 4px 10px;
+  font-size: 0.85rem;
+  text-align: center;
+  color: var(--ink-soft);
+}
+html[data-theme="classic"] .viewer-online-info { font-size: 1.05rem; margin-top: 14px; }
 html[data-theme="classic"] .dialog-card { max-height: calc(100dvh - 32px); overflow-y: auto; }
 html[data-theme="classic"] .dialog-overlay {
   position: fixed; inset: 0;
@@ -1938,6 +1945,13 @@ html[data-theme="modern"] .footer {
   padding-top: 6px;
 }
 html[data-theme="modern"] .footer-hint { font-size: 0.78rem; color: var(--muted); }
+html[data-theme="modern"] .online-tickets-info {
+  margin: 6px 4px 10px;
+  font-size: 0.85rem;
+  text-align: center;
+  color: var(--ink-soft);
+}
+html[data-theme="modern"] .viewer-online-info { font-size: 1.05rem; margin-top: 14px; }
 html[data-theme="modern"] .dialog-card { max-height: calc(100dvh - 32px); overflow-y: auto; }
 html[data-theme="modern"] .dialog-overlay {
   position: fixed; inset: 0;
