@@ -856,6 +856,7 @@ html[data-theme="classic"] .footer {
   padding-top: 6px;
 }
 html[data-theme="classic"] .footer-hint { font-size: 0.78rem; color: var(--ink-soft); }
+html[data-theme="classic"] .dialog-card { max-height: calc(100dvh - 32px); overflow-y: auto; }
 html[data-theme="classic"] .dialog-overlay {
   position: fixed; inset: 0;
   background: rgba(24, 20, 10, 0.55);
@@ -934,6 +935,19 @@ html[data-theme="classic"] .toast.show { opacity: 1; transform: translateX(-50%)
 html[data-theme="classic"] .wagen-edit-card {
   max-width: 420px;
   text-align: left;
+  /* Auf dem Handy scrollbar, damit alle Wagen erreichbar sind */
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+html[data-theme="classic"] .wagen-edit-card .dialog-actions {
+  position: sticky;
+  bottom: -24px;
+  background: var(--paper);
+  padding: 12px 0 24px;
+  margin-bottom: -24px;
 }
 html[data-theme="classic"] .wagen-edit-card .numpad-title { text-align: center; margin-bottom: 14px; }
 html[data-theme="classic"] .wagen-edit-card .wagen-grid { margin-bottom: 10px; }
@@ -1884,6 +1898,7 @@ html[data-theme="modern"] .footer {
   padding-top: 6px;
 }
 html[data-theme="modern"] .footer-hint { font-size: 0.78rem; color: var(--muted); }
+html[data-theme="modern"] .dialog-card { max-height: calc(100dvh - 32px); overflow-y: auto; }
 html[data-theme="modern"] .dialog-overlay {
   position: fixed; inset: 0;
   background: rgba(15, 17, 20, 0.6);
@@ -1962,6 +1977,19 @@ html[data-theme="modern"] .toast.show { opacity: 1; transform: translateX(-50%) 
 html[data-theme="modern"] .wagen-edit-card {
   max-width: 420px;
   text-align: left;
+  /* Auf dem Handy scrollbar, damit alle Wagen erreichbar sind */
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+html[data-theme="modern"] .wagen-edit-card .dialog-actions {
+  position: sticky;
+  bottom: -24px;
+  background: var(--surface);
+  padding: 12px 0 24px;
+  margin-bottom: -24px;
 }
 html[data-theme="modern"] .wagen-edit-card .numpad-title { text-align: center; margin-bottom: 14px; }
 html[data-theme="modern"] .wagen-edit-card .wagen-grid { margin-bottom: 10px; }
