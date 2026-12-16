@@ -160,7 +160,8 @@ service cloud.firestore {
           && request.resource.data.name.size() > 0
           && request.resource.data.anzahl is int
           && request.resource.data.anzahl > 0
-          && (!('art' in request.resource.data) || request.resource.data.art in ['gruppe', 'online']);
+          && (!('art' in request.resource.data) || request.resource.data.art in ['gruppe', 'online'])
+          && (!('tickets' in request.resource.data) || request.resource.data.tickets is map);
 
         // Bestätigen/Entfernen läuft über Löschen (+ ggf. separate Zählung)
         allow delete: if istBearbeiter() && !istFahrtArchiviert(fahrtId);
@@ -168,12 +169,13 @@ service cloud.firestore {
         // Bearbeiten (Name / Personenzahl / Art 'gruppe' oder 'online') – nur diese Felder
         allow update: if istBearbeiter()
           && !istFahrtArchiviert(fahrtId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'anzahl', 'erwachsene', 'kinder', 'art'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'anzahl', 'erwachsene', 'kinder', 'art', 'tickets'])
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.anzahl is int
           && request.resource.data.anzahl > 0
-          && (!('art' in request.resource.data) || request.resource.data.art in ['gruppe', 'online']);
+          && (!('art' in request.resource.data) || request.resource.data.art in ['gruppe', 'online'])
+          && (!('tickets' in request.resource.data) || request.resource.data.tickets is map);
       }
     }
 

@@ -6,7 +6,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot,
   increment, collection, addDoc, serverTimestamp, query,
-  orderBy, limit, deleteDoc, getDocs, where
+  orderBy, limit, deleteDoc, getDocs, where, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
@@ -20,13 +20,12 @@ import {
 // Firestore-Sicherheitsregeln (siehe firestore.rules / README.md).
 // ---------------------------------------------------------
 const firebaseConfig = {
-  apiKey: "AIzaSyCpfHTMh8zx2hmcxjF-ayIjW0lFtJcBtSM",
-  authDomain: "kuckuck-fahrkarten.firebaseapp.com",
-  databaseURL: "https://kuckuck-fahrkarten-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "kuckuck-fahrkarten",
-  storageBucket: "kuckuck-fahrkarten.firebasestorage.app",
-  messagingSenderId: "732559401683",
-  appId: "1:732559401683:web:dbfb8ef56c85c73de46a26"
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  projectId: "DEIN_PROJEKT",
+  storageBucket: "DEIN_PROJEKT.appspot.com",
+  messagingSenderId: "DEINE_SENDER_ID",
+  appId: "DEINE_APP_ID"
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
@@ -1327,7 +1326,7 @@ async function startSession() {
 
     if (pendingNewTripReservations.length) {
       await Promise.all(pendingNewTripReservations.map((r) =>
-        addDoc(collection(ref, "reservierungen"), { name: r.name, anzahl: r.anzahl, erwachsene: r.erwachsene, kinder: r.kinder, art: resArt(r), erstellt: serverTimestamp() })
+        addDoc(collection(ref, "reservierungen"), { name: r.name, anzahl: r.anzahl, erwachsene: r.erwachsene, kinder: r.kinder, art: resArt(r), ...(r.tickets ? { tickets: r.tickets } : {}), erstellt: serverTimestamp() })
       ));
       pendingNewTripReservations = [];
       renderNewTripReservations();
@@ -1699,7 +1698,7 @@ function renderReservationsList() {
     li.className = "reservation-item";
     li.innerHTML = `
       <span class="reservation-name">${resArtBadge(r)}${escapeHtml(r.name)}</span>
-      <span class="reservation-anzahl">${resLabel(r)}</span>
+      <span class="reservation-anzahl">${resLabel(r)}${r.tickets ? `<small class="res-tickets-text">${escapeHtml(resTicketsText(r))}</small>` : ""}</span>
       <button type="button" class="reservation-edit" data-edit="${r.id}" aria-label="Reservierung bearbeiten" ${gesperrt ? "disabled" : ""}>✏️</button>
       <button type="button" class="btn btn-brass btn-small" data-confirm="${r.id}" ${gesperrt ? "disabled" : ""}>✓ Angekommen</button>
       <button type="button" class="reservation-remove" data-remove="${r.id}" aria-label="Reservierung entfernen" ${gesperrt ? "disabled" : ""}>✕</button>
@@ -1761,26 +1760,96 @@ function resArt(r) { return r && r.art === "online" ? "online" : "gruppe"; }
 function resArtBadge(r) {
   return resArt(r) === "online" ? '<span class="res-art-badge res-art-online">Online</span>' : "";
 }
+// ---- Online-Tickets je Reservierung (Map "tickets", z. B. { ra: 2, rk: 2 }) ----
+const TICKET_ARTEN = [
+  ["ea", "Einfach Erw."], ["ek", "Einfach Kind"], ["ef", "Einfach Familie"],
+  ["ra", "Hin/Rück Erw."], ["rk", "Hin/Rück Kind"], ["rf", "Hin/Rück Familie"]
+];
+const TICKET_LABEL = Object.fromEntries(TICKET_ARTEN);
+const resTicketsBoxes = { reservation: el("reservationTickets"), newTrip: el("newTripResTickets"), edit: el("resEditTickets") };
+Object.values(resTicketsBoxes).forEach((box) => {
+  if (!box) return;
+  box.innerHTML = TICKET_ARTEN.map(([k, l]) =>
+    `<label class="res-ticket"><span>${l}</span><input type="number" min="0" step="1" inputmode="numeric" data-ticket="${k}" placeholder="0"></label>`
+  ).join("");
+});
+function readTickets(box) {
+  const t = {};
+  box?.querySelectorAll("[data-ticket]").forEach((i) => {
+    const n = parseInt(i.value, 10) || 0;
+    if (n > 0) t[i.dataset.ticket] = n;
+  });
+  return t;
+}
+function setTickets(box, t) {
+  box?.querySelectorAll("[data-ticket]").forEach((i) => { i.value = t && t[i.dataset.ticket] > 0 ? t[i.dataset.ticket] : ""; });
+}
+// Erwachsene/Kind = 1 Person, Familie = 4 Personen (2 Erw. + 2 Kinder)
+function ticketSplit(t) {
+  const n = (k) => clamp0(t[k]);
+  const erwachsene = n("ea") + n("ra") + 2 * (n("ef") + n("rf"));
+  const kinder = n("ek") + n("rk") + 2 * (n("ef") + n("rf"));
+  return { erwachsene, kinder, anzahl: erwachsene + kinder };
+}
+function resTicketsText(r) {
+  if (!r || !r.tickets) return "";
+  return TICKET_ARTEN.filter(([k]) => clamp0(r.tickets[k]) > 0).map(([k, l]) => `${r.tickets[k]}× ${l}`).join(", ");
+}
+// Liest eine Reservierung aus den Eingabefeldern: bei "online" aus den Tickets, sonst Erwachsene/Kinder
+function readResInput(sel, erwInput, kinInput, box) {
+  if (readArt(sel) === "online") {
+    const tickets = readTickets(box);
+    const split = ticketSplit(tickets);
+    if (split.anzahl < 1) { showToast("Bitte mindestens ein Ticket eingeben."); return null; }
+    return { ...split, tickets };
+  }
+  return readGroupSplit(erwInput, kinInput);
+}
 function updateArtPlaceholders() {
-  [[reservationArtInput, reservationNameInput], [newTripResArtInput, newTripResNameInput], [resEditArtInput, resEditNameInput]].forEach(([sel, inp]) => {
+  [
+    [reservationArtInput, reservationNameInput, reservationAnzahlInput, reservationKinderInput, resTicketsBoxes.reservation],
+    [newTripResArtInput, newTripResNameInput, newTripResAnzahlInput, newTripResKinderInput, resTicketsBoxes.newTrip],
+    [resEditArtInput, resEditNameInput, resEditAnzahlInput, resEditKinderInput, resTicketsBoxes.edit]
+  ].forEach(([sel, inp, erw, kin, box]) => {
     if (!sel || !inp) return;
-    inp.placeholder = sel.value === "online" ? "Bestellnr. / Name (pretix)" : "Gruppenname";
+    const online = sel.value === "online";
+    inp.placeholder = online ? "Bestellnr. / Name (pretix)" : "Gruppenname";
+    erw?.classList.toggle("hidden", online);
+    kin?.classList.toggle("hidden", online);
+    box?.classList.toggle("hidden", !online);
   });
 }
 [reservationArtInput, newTripResArtInput, resEditArtInput].forEach((sel) => sel?.addEventListener("change", updateArtPlaceholders));
+// Beim Wechsel der Art im Bearbeiten-Dialog die Zahlen sinnvoll übernehmen
+resEditArtInput?.addEventListener("change", () => {
+  const box = resTicketsBoxes.edit;
+  if (resEditArtInput.value === "online") {
+    if (!Object.keys(readTickets(box)).length) {
+      setTickets(box, { ea: parseInt(resEditAnzahlInput.value, 10) || 0, ek: parseInt(resEditKinderInput?.value, 10) || 0 });
+    }
+  } else {
+    const sp = ticketSplit(readTickets(box));
+    if (sp.anzahl > 0 && !(parseInt(resEditAnzahlInput.value, 10) > 0)) {
+      resEditAnzahlInput.value = sp.erwachsene;
+      if (resEditKinderInput) resEditKinderInput.value = sp.kinder;
+    }
+  }
+});
 function readArt(sel) { return sel && sel.value === "online" ? "online" : "gruppe"; }
+updateArtPlaceholders();
 
 async function addReservation() {
   if (!docRef) return;
   if (!verifyNichtArchiviert()) return;
   const name = reservationNameInput.value.trim();
   if (!name) { showToast("Bitte einen Gruppennamen eingeben."); return; }
-  const split = readGroupSplit(reservationAnzahlInput, reservationKinderInput);
+  const split = readResInput(reservationArtInput, reservationAnzahlInput, reservationKinderInput, resTicketsBoxes.reservation);
   if (!split) return;
   try {
     await addDoc(collection(docRef, "reservierungen"), { name, ...split, art: readArt(reservationArtInput), erstellt: serverTimestamp() });
     reservationNameInput.value = "";
     if (reservationArtInput) reservationArtInput.value = "gruppe";
+    setTickets(resTicketsBoxes.reservation, null);
     updateArtPlaceholders();
     reservationAnzahlInput.value = "";
     if (reservationKinderInput) reservationKinderInput.value = "";
@@ -1797,6 +1866,7 @@ function openResEdit(target) {
   resEditTarget = target;
   resEditNameInput.value = r.name;
   if (resEditArtInput) resEditArtInput.value = resArt(r);
+  setTickets(resTicketsBoxes.edit, r.tickets || (resArt(r) === "online" ? { ea: resErw(r), ek: resKin(r) } : null));
   updateArtPlaceholders();
   resEditAnzahlInput.value = resErw(r);
   if (resEditKinderInput) resEditKinderInput.value = resKin(r);
@@ -1813,18 +1883,21 @@ async function saveResEdit() {
   if (!resEditTarget) return;
   const name = resEditNameInput.value.trim();
   if (!name) { showToast("Bitte einen Gruppennamen eingeben."); return; }
-  const split = readGroupSplit(resEditAnzahlInput, resEditKinderInput);
+  const split = readResInput(resEditArtInput, resEditAnzahlInput, resEditKinderInput, resTicketsBoxes.edit);
   if (!split) return;
   if (resEditTarget.type === "new") {
     const r = pendingNewTripReservations[resEditTarget.index];
-    if (r) Object.assign(r, { name }, split, { art: readArt(resEditArtInput) });
+    if (r) {
+      Object.assign(r, { name }, split, { art: readArt(resEditArtInput) });
+      if (!split.tickets) delete r.tickets;
+    }
     closeResEdit();
     renderNewTripReservations();
     return;
   }
   if (!docRef || !verifyNichtArchiviert()) return;
   try {
-    await updateDoc(doc(collection(docRef, "reservierungen"), resEditTarget.id), { name, ...split, art: readArt(resEditArtInput) });
+    await updateDoc(doc(collection(docRef, "reservierungen"), resEditTarget.id), { name, ...split, art: readArt(resEditArtInput), tickets: split.tickets || deleteField() });
     closeResEdit();
     showToast("Reservierung aktualisiert.");
   } catch (err) {
@@ -1844,7 +1917,7 @@ function renderNewTripReservations() {
     li.className = "reservation-item";
     li.innerHTML = `
       <span class="reservation-name">${resArtBadge(r)}${escapeHtml(r.name)}</span>
-      <span class="reservation-anzahl">${resLabel(r)}</span>
+      <span class="reservation-anzahl">${resLabel(r)}${r.tickets ? `<small class="res-tickets-text">${escapeHtml(resTicketsText(r))}</small>` : ""}</span>
       <button type="button" class="reservation-edit" data-edit-index="${i}" aria-label="Reservierung bearbeiten">✏️</button>
       <button type="button" class="reservation-remove" data-remove-index="${i}" aria-label="Reservierung entfernen">✕</button>
     `;
@@ -1864,10 +1937,11 @@ function renderNewTripReservations() {
 function addNewTripReservation() {
   const name = newTripResNameInput.value.trim();
   if (!name) { showToast("Bitte einen Gruppennamen eingeben."); return; }
-  const split = readGroupSplit(newTripResAnzahlInput, newTripResKinderInput);
+  const split = readResInput(newTripResArtInput, newTripResAnzahlInput, newTripResKinderInput, resTicketsBoxes.newTrip);
   if (!split) return;
   pendingNewTripReservations.push({ name, ...split, art: readArt(newTripResArtInput) });
   if (newTripResArtInput) newTripResArtInput.value = "gruppe";
+  setTickets(resTicketsBoxes.newTrip, null);
   updateArtPlaceholders();
   newTripResNameInput.value = "";
   newTripResAnzahlInput.value = "";
@@ -1945,7 +2019,7 @@ function buildFahrtBerichtHtml(events) {
   }).join("");
 
   const reservationRows = currentReservations.length
-    ? currentReservations.map((r) => `<tr><td>${escapeHtml(r.name)}${resArt(r) === "online" ? " (Online)" : ""}</td><td class="num">${resErw(r)}</td><td class="num">${resKin(r)}</td><td class="num">${clamp0(r.anzahl)}</td></tr>`).join("")
+    ? currentReservations.map((r) => `<tr><td>${escapeHtml(r.name)}${resArt(r) === "online" ? " (Online)" : ""}${r.tickets ? `<br><small>${escapeHtml(resTicketsText(r))}</small>` : ""}</td><td class="num">${resErw(r)}</td><td class="num">${resKin(r)}</td><td class="num">${clamp0(r.anzahl)}</td></tr>`).join("")
     : `<tr><td colspan="4" class="empty">Keine offenen Reservierungen</td></tr>`;
 
   const gruppenEvents = events.filter((e) => e.kategorie === "gruppen" && e.gruppenName && e.anzahl > 0);

@@ -2163,3 +2163,10 @@ body.schulung .topbar, body.schulung .viewer-topbar { box-shadow: inset 0 -4px 0
 html[data-theme] .reservation-item { flex-wrap: wrap; row-gap: 6px; }
 html[data-theme] .reservation-name { flex: 1 1 100%; min-width: 0; white-space: normal; overflow: visible; }
 html[data-theme] .reservation-anzahl { flex: 1 1 auto; }
+
+/* Online-Tickets je Reservierung */
+.res-tickets { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 10px; }
+.res-tickets.hidden { display: none !important; }
+.res-ticket { display: flex; flex-direction: column; gap: 2px; font-size: 0.72rem; font-weight: 600; }
+.res-ticket input { width: 100%; padding: 8px 10px; border: 1px solid #c9bda4; border-radius: 8px; font-size: 0.9rem; background: #fff; color: #222; }
+.res-tickets-text { display: block; font-size: 0.72rem; opacity: 0.8; margin-top: 2px; }
