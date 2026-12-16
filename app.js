@@ -21,13 +21,12 @@ import { LEKTIONEN } from "./lektionen.js";
 // Firestore-Sicherheitsregeln (siehe firestore.rules / README.md).
 // ---------------------------------------------------------
 const firebaseConfig = {
-  apiKey: "AIzaSyCpfHTMh8zx2hmcxjF-ayIjW0lFtJcBtSM",
-  authDomain: "kuckuck-fahrkarten.firebaseapp.com",
-  databaseURL: "https://kuckuck-fahrkarten-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "kuckuck-fahrkarten",
-  storageBucket: "kuckuck-fahrkarten.firebasestorage.app",
-  messagingSenderId: "732559401683",
-  appId: "1:732559401683:web:dbfb8ef56c85c73de46a26"
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  projectId: "DEIN_PROJEKT",
+  storageBucket: "DEIN_PROJEKT.appspot.com",
+  messagingSenderId: "DEINE_SENDER_ID",
+  appId: "DEINE_APP_ID"
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
@@ -1585,7 +1584,9 @@ function renderCounts() {
   // Nur in Neustadt wird zusätzlich die für Lambrecht eingerichtete
   // Platzreserve von "frei" abgezogen – Lambrecht/Elmstein und Betrachter an
   // anderen Standorten sehen davon nichts (bewusst so gewählt).
-  const standortReserve = session?.standort === "neustadt" ? clamp0(neustadtReserveFuerLambrecht) : 0;
+  // Bei Sonderzügen gibt es keine Lambrecht-Reserve.
+  const istSonderzug = (currentTripData?.zug || session?.zug) === "sonderzug";
+  const standortReserve = session?.standort === "neustadt" && !istSonderzug ? clamp0(neustadtReserveFuerLambrecht) : 0;
   // Reservierte Plätze gelten als "schon vergeben", auch bevor die Gruppe da ist.
   const free = seats - total - reserviert - standortReserve;
   const pct = seats > 0 ? (total + reserviert + standortReserve) / seats : 0;
