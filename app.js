@@ -20,13 +20,12 @@ import {
 // Firestore-Sicherheitsregeln (siehe firestore.rules / README.md).
 // ---------------------------------------------------------
 const firebaseConfig = {
-  apiKey: "AIzaSyCpfHTMh8zx2hmcxjF-ayIjW0lFtJcBtSM",
-  authDomain: "kuckuck-fahrkarten.firebaseapp.com",
-  databaseURL: "https://kuckuck-fahrkarten-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "kuckuck-fahrkarten",
-  storageBucket: "kuckuck-fahrkarten.firebasestorage.app",
-  messagingSenderId: "732559401683",
-  appId: "1:732559401683:web:dbfb8ef56c85c73de46a26"
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  projectId: "DEIN_PROJEKT",
+  storageBucket: "DEIN_PROJEKT.appspot.com",
+  messagingSenderId: "DEINE_SENDER_ID",
+  appId: "DEINE_APP_ID"
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
@@ -68,6 +67,14 @@ function computeTotal(d) {
 const STANDORT_LABEL = { neustadt: "Neustadt", lambrecht: "Lambrecht", elmstein: "Elmstein" };
 const ZUG_LABEL = { d3: "D3", d4: "D4", d5: "D5", d6: "D6", sonderzug: "Sonderzug" };
 const LS_KEY = "kb_session_v1";
+// Schulungsumgebung: eigene Sammlung "schulung_fahrten" (Unterordner wie bei echten
+// Fahrten). Echte Fahrten und die Kassenapp bleiben davon völlig unberührt.
+const SCHULUNG_KEY = "kb_schulung";
+let schulungAktiv = false;
+try {
+  schulungAktiv = localStorage.getItem(SCHULUNG_KEY) === "1" || new URLSearchParams(location.search).has("schulung");
+} catch (e) { /* ignore */ }
+const fahrtenCol = () => (schulungAktiv ? "schulung_fahrten" : "fahrten");
 
 function todayISO() {
   const fmt = new Intl.DateTimeFormat("en-CA", {
@@ -80,6 +87,7 @@ function todayISO() {
 // ist. Rein clientseitig zur sofortigen UI-Reaktion – die eigentliche
 // Durchsetzung übernehmen die Firestore-Regeln (siehe firestore.rules).
 function isFahrtArchiviert(fahrtagStr) {
+  if (schulungAktiv) return false; // Übungsfahrten werden nie gesperrt
   return !!fahrtagStr && fahrtagStr < todayISO();
 }
 function formatDateDE(iso) {
@@ -231,6 +239,9 @@ const newTripResAnzahlInput = el("newTripResAnzahl");
 const newTripResKinderInput = el("newTripResKinder");
 const reservationKinderInput = el("reservationKinder");
 const resEditKinderInput = el("resEditKinder");
+const reservationArtInput = el("reservationArt");
+const newTripResArtInput = el("newTripResArt");
+const resEditArtInput = el("resEditArt");
 const newTripResAddBtn = el("newTripResAdd");
 const viewerReservedEl = el("viewerReserved");
 
@@ -843,6 +854,7 @@ function enterSetupForRole(rolle) {
   newTripDivider.classList.toggle("hidden", !istBearbeiter);
   toggleNewTripBtn.classList.toggle("hidden", !istBearbeiter);
   if (!istBearbeiter) setNewTripVisible(false);
+  schulungToggleBtn?.closest(".schulung-box")?.classList.toggle("hidden", !istBearbeiter);
 
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch (e) { /* ignore */ }
@@ -850,6 +862,7 @@ function enterSetupForRole(rolle) {
   if (saved?.standort) selectStandort(saved.standort);
 
   subscribeToExistingTrips();
+  renderSchulungUi();
   if (!unsubWagenKatalog) subscribeToWagenKatalog();
   if (!unsubEinstellungen) subscribeToEinstellungen();
 }
@@ -1063,9 +1076,61 @@ async function saveWagenEdit() {
   );
 }
 
+// ---------- Schulungsumgebung ----------
+const schulungToggleBtn = el("schulungToggle");
+const schulungResetBtn = el("schulungReset");
+const schulungBanner = el("schulungBanner");
+
+function renderSchulungUi() {
+  document.body.classList.toggle("schulung", schulungAktiv);
+  schulungBanner?.classList.toggle("hidden", !schulungAktiv);
+  if (schulungToggleBtn) {
+    schulungToggleBtn.textContent = schulungAktiv
+      ? "🎓 Schulungsmodus AN – zurück zum Echtbetrieb"
+      : "🎓 Schulungsmodus starten (Übungsdaten)";
+    schulungToggleBtn.classList.toggle("is-on", schulungAktiv);
+  }
+  schulungResetBtn?.classList.toggle("hidden", !schulungAktiv);
+}
+
+function setSchulung(on) {
+  schulungAktiv = on;
+  try { localStorage.setItem(SCHULUNG_KEY, on ? "1" : "0"); } catch (e) { /* ignore */ }
+  if (unsubSetupList) { unsubSetupList(); unsubSetupList = null; }
+  lastTripsSnap = null;
+  subscribeToExistingTrips();
+  renderSchulungUi();
+  showToast(on ? "Schulungsmodus an – alles hier sind Übungsdaten." : "Echtbetrieb – es werden wieder die echten Fahrten angezeigt.");
+}
+
+async function schulungDatenLoeschen() {
+  if (!schulungAktiv) return;
+  try {
+    const fahrten = await getDocs(collection(db, "schulung_fahrten"));
+    for (const f of fahrten.docs) {
+      for (const sub of ["ereignisse", "reservierungen"]) {
+        const subSnap = await getDocs(collection(f.ref, sub));
+        await Promise.all(subSnap.docs.map((d) => deleteDoc(d.ref)));
+      }
+      await deleteDoc(f.ref);
+    }
+    showToast("Alle Übungsfahrten gelöscht.");
+  } catch (err) {
+    showToast("Fehler: " + err.message);
+  }
+}
+
+schulungToggleBtn?.addEventListener("click", () => setSchulung(!schulungAktiv));
+schulungResetBtn?.addEventListener("click", () => openDoubleConfirm(
+  "Alle Übungsfahrten löschen?",
+  "Es werden nur Schulungsdaten gelöscht – echte Fahrten bleiben unberührt.",
+  schulungDatenLoeschen,
+  "Ja, löschen"
+));
+
 function subscribeToExistingTrips() {
   existingTripsList.innerHTML = '<p class="trip-empty">Lade Fahrten…</p>';
-  const q = query(collection(db, "fahrten"), orderBy("fahrtag", "desc"), limit(60));
+  const q = query(collection(db, fahrtenCol()), orderBy("fahrtag", "desc"), limit(60));
   unsubSetupList = onSnapshot(q, renderExistingTrips, () => {
     existingTripsList.innerHTML = '<p class="trip-empty">Fahrten konnten nicht geladen werden.</p>';
   });
@@ -1179,7 +1244,7 @@ function confirmDeleteFahrt(docId, data) {
 
 async function deleteFahrt(docId) {
   try {
-    const ref = doc(db, "fahrten", docId);
+    const ref = doc(db, fahrtenCol(), docId);
     const evSnap = await getDocs(collection(ref, "ereignisse"));
     await Promise.all(evSnap.docs.map((d) => deleteDoc(d.ref)));
     await deleteDoc(ref);
@@ -1198,7 +1263,7 @@ async function joinExistingFahrt(docId, data) {
       fahrtag: data.fahrtag, zug: data.zug, standort: selectedStandort, kasse,
       sitzplaetze: clamp0(data.sitzplaetze), rolle: currentUser.rolle
     };
-    docRef = doc(db, "fahrten", docId);
+    docRef = doc(db, fahrtenCol(), docId);
     localStorage.setItem(LS_KEY, JSON.stringify({ kasse, standort: selectedStandort }));
     if (unsubSetupList) { unsubSetupList(); unsubSetupList = null; }
     enterApp();
@@ -1242,7 +1307,7 @@ async function startSession() {
 
   try {
     const docId = `${fahrtag}_${selectedZug}`;
-    const ref = doc(db, "fahrten", docId);
+    const ref = doc(db, fahrtenCol(), docId);
     const snap = await getDoc(ref);
 
     if (snap.exists()) {
@@ -1261,7 +1326,7 @@ async function startSession() {
 
     if (pendingNewTripReservations.length) {
       await Promise.all(pendingNewTripReservations.map((r) =>
-        addDoc(collection(ref, "reservierungen"), { name: r.name, anzahl: r.anzahl, erwachsene: r.erwachsene, kinder: r.kinder, erstellt: serverTimestamp() })
+        addDoc(collection(ref, "reservierungen"), { name: r.name, anzahl: r.anzahl, erwachsene: r.erwachsene, kinder: r.kinder, art: resArt(r), erstellt: serverTimestamp() })
       ));
       pendingNewTripReservations = [];
       renderNewTripReservations();
@@ -1576,7 +1641,7 @@ function stopOnlineTickets() {
 
 function subscribeToOnlineTickets() {
   stopOnlineTickets();
-  if (!session?.fahrtag) return;
+  if (!session?.fahrtag || schulungAktiv) return;
   ONLINE_STANDORTE.forEach((st) => {
     const q = query(
       collection(db, "verkaeufe", `${session.fahrtag}_${st}`, "eintraege"),
@@ -1632,7 +1697,7 @@ function renderReservationsList() {
     const li = document.createElement("li");
     li.className = "reservation-item";
     li.innerHTML = `
-      <span class="reservation-name">${escapeHtml(r.name)}</span>
+      <span class="reservation-name">${resArtBadge(r)}${escapeHtml(r.name)}</span>
       <span class="reservation-anzahl">${resLabel(r)}</span>
       <button type="button" class="reservation-edit" data-edit="${r.id}" aria-label="Reservierung bearbeiten" ${gesperrt ? "disabled" : ""}>✏️</button>
       <button type="button" class="btn btn-brass btn-small" data-confirm="${r.id}" ${gesperrt ? "disabled" : ""}>✓ Angekommen</button>
@@ -1657,8 +1722,8 @@ async function confirmReservation(resId) {
   if (!verifyNichtArchiviert()) return;
   try {
     await deleteDoc(doc(collection(docRef, "reservierungen"), resId));
-    await addFahrgaeste("gruppen", clamp0(res.anzahl), `Reservierung: ${res.name}`, res.name, { erwachsene: resErw(res), kinder: resKin(res) });
-    showToast(`„${res.name}" bestätigt (+${res.anzahl} zur Gruppe).`);
+    await addFahrgaeste("gruppen", clamp0(res.anzahl), `${resArt(res) === "online" ? "Online-Reservierung" : "Reservierung"}: ${res.name}`, res.name, { erwachsene: resErw(res), kinder: resKin(res) }, resArt(res));
+    showToast(`„${res.name}" bestätigt (+${res.anzahl} ${resArt(res) === "online" ? "online" : "zur Gruppe"}).`);
   } catch (err) {
     showToast("Fehler: " + err.message);
   }
@@ -1690,6 +1755,19 @@ function resKin(r) { return clamp0(r.kinder); }
 function resLabel(r) {
   return `${clamp0(r.anzahl)} Pers. (${resErw(r)} Erw. / ${resKin(r)} Kinder)`;
 }
+// Art der Reservierung: "gruppe" (Standard, auch für alte Einträge) oder "online" (pretix)
+function resArt(r) { return r && r.art === "online" ? "online" : "gruppe"; }
+function resArtBadge(r) {
+  return resArt(r) === "online" ? '<span class="res-art-badge res-art-online">Online</span>' : "";
+}
+function updateArtPlaceholders() {
+  [[reservationArtInput, reservationNameInput], [newTripResArtInput, newTripResNameInput], [resEditArtInput, resEditNameInput]].forEach(([sel, inp]) => {
+    if (!sel || !inp) return;
+    inp.placeholder = sel.value === "online" ? "Bestellnr. / Name (pretix)" : "Gruppenname";
+  });
+}
+[reservationArtInput, newTripResArtInput, resEditArtInput].forEach((sel) => sel?.addEventListener("change", updateArtPlaceholders));
+function readArt(sel) { return sel && sel.value === "online" ? "online" : "gruppe"; }
 
 async function addReservation() {
   if (!docRef) return;
@@ -1699,8 +1777,10 @@ async function addReservation() {
   const split = readGroupSplit(reservationAnzahlInput, reservationKinderInput);
   if (!split) return;
   try {
-    await addDoc(collection(docRef, "reservierungen"), { name, ...split, erstellt: serverTimestamp() });
+    await addDoc(collection(docRef, "reservierungen"), { name, ...split, art: readArt(reservationArtInput), erstellt: serverTimestamp() });
     reservationNameInput.value = "";
+    if (reservationArtInput) reservationArtInput.value = "gruppe";
+    updateArtPlaceholders();
     reservationAnzahlInput.value = "";
     if (reservationKinderInput) reservationKinderInput.value = "";
   } catch (err) {
@@ -1715,6 +1795,8 @@ function openResEdit(target) {
   if (!r) return;
   resEditTarget = target;
   resEditNameInput.value = r.name;
+  if (resEditArtInput) resEditArtInput.value = resArt(r);
+  updateArtPlaceholders();
   resEditAnzahlInput.value = resErw(r);
   if (resEditKinderInput) resEditKinderInput.value = resKin(r);
   resEditOverlay?.classList.remove("hidden");
@@ -1734,14 +1816,14 @@ async function saveResEdit() {
   if (!split) return;
   if (resEditTarget.type === "new") {
     const r = pendingNewTripReservations[resEditTarget.index];
-    if (r) Object.assign(r, { name }, split);
+    if (r) Object.assign(r, { name }, split, { art: readArt(resEditArtInput) });
     closeResEdit();
     renderNewTripReservations();
     return;
   }
   if (!docRef || !verifyNichtArchiviert()) return;
   try {
-    await updateDoc(doc(collection(docRef, "reservierungen"), resEditTarget.id), { name, ...split });
+    await updateDoc(doc(collection(docRef, "reservierungen"), resEditTarget.id), { name, ...split, art: readArt(resEditArtInput) });
     closeResEdit();
     showToast("Reservierung aktualisiert.");
   } catch (err) {
@@ -1760,7 +1842,7 @@ function renderNewTripReservations() {
     const li = document.createElement("li");
     li.className = "reservation-item";
     li.innerHTML = `
-      <span class="reservation-name">${escapeHtml(r.name)}</span>
+      <span class="reservation-name">${resArtBadge(r)}${escapeHtml(r.name)}</span>
       <span class="reservation-anzahl">${resLabel(r)}</span>
       <button type="button" class="reservation-edit" data-edit-index="${i}" aria-label="Reservierung bearbeiten">✏️</button>
       <button type="button" class="reservation-remove" data-remove-index="${i}" aria-label="Reservierung entfernen">✕</button>
@@ -1783,7 +1865,9 @@ function addNewTripReservation() {
   if (!name) { showToast("Bitte einen Gruppennamen eingeben."); return; }
   const split = readGroupSplit(newTripResAnzahlInput, newTripResKinderInput);
   if (!split) return;
-  pendingNewTripReservations.push({ name, ...split });
+  pendingNewTripReservations.push({ name, ...split, art: readArt(newTripResArtInput) });
+  if (newTripResArtInput) newTripResArtInput.value = "gruppe";
+  updateArtPlaceholders();
   newTripResNameInput.value = "";
   newTripResAnzahlInput.value = "";
   if (newTripResKinderInput) newTripResKinderInput.value = "";
@@ -1791,7 +1875,7 @@ function addNewTripReservation() {
 }
 function setConnStatus(state) { applyConnStatus(connStatus, state); }
 
-async function addFahrgaeste(kategorie, delta, hinweis, gruppenName, split) {
+async function addFahrgaeste(kategorie, delta, hinweis, gruppenName, split, art) {
   if (!docRef || !delta) return;
   if (!verifyNichtArchiviert()) return;
   try {
@@ -1802,6 +1886,7 @@ async function addFahrgaeste(kategorie, delta, hinweis, gruppenName, split) {
     if (hinweis) eventData.hinweis = hinweis;
     if (gruppenName) eventData.gruppenName = gruppenName;
     if (split) { eventData.erwachsene = split.erwachsene; eventData.kinder = split.kinder; }
+    if (art) eventData.art = art;
     await addDoc(collection(docRef, "ereignisse"), eventData);
   } catch (err) {
     showToast("Fehler beim Speichern: " + err.message);
@@ -1859,12 +1944,12 @@ function buildFahrtBerichtHtml(events) {
   }).join("");
 
   const reservationRows = currentReservations.length
-    ? currentReservations.map((r) => `<tr><td>${escapeHtml(r.name)}</td><td class="num">${resErw(r)}</td><td class="num">${resKin(r)}</td><td class="num">${clamp0(r.anzahl)}</td></tr>`).join("")
+    ? currentReservations.map((r) => `<tr><td>${escapeHtml(r.name)}${resArt(r) === "online" ? " (Online)" : ""}</td><td class="num">${resErw(r)}</td><td class="num">${resKin(r)}</td><td class="num">${clamp0(r.anzahl)}</td></tr>`).join("")
     : `<tr><td colspan="4" class="empty">Keine offenen Reservierungen</td></tr>`;
 
   const gruppenEvents = events.filter((e) => e.kategorie === "gruppen" && e.gruppenName && e.anzahl > 0);
   const gruppenRows = gruppenEvents.length
-    ? gruppenEvents.map((e) => `<tr><td>${escapeHtml(e.gruppenName)}</td><td>${formatTimeDE(e.zeit)}</td><td class="num">${e.erwachsene ?? e.anzahl}</td><td class="num">${e.kinder ?? 0}</td><td class="num">${e.anzahl}</td></tr>`).join("")
+    ? gruppenEvents.map((e) => `<tr><td>${escapeHtml(e.gruppenName)}${e.art === "online" ? " (Online)" : ""}</td><td>${formatTimeDE(e.zeit)}</td><td class="num">${e.erwachsene ?? e.anzahl}</td><td class="num">${e.kinder ?? 0}</td><td class="num">${e.anzahl}</td></tr>`).join("")
     : `<tr><td colspan="5" class="empty">Keine namentlichen Gruppen erfasst</td></tr>`;
 
   const erstelltBerichtText = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }).format(new Date());
@@ -1900,7 +1985,7 @@ function buildFahrtBerichtHtml(events) {
 </style>
 </head>
 <body>
-  <h1>Fahrtbericht</h1>
+  <h1>Fahrtbericht${schulungAktiv ? " (SCHULUNG – Übungsdaten)" : ""}</h1>
   <p class="sub">Fahrgastzähler · Kuckucks-Bähnel</p>
 
   <div class="meta-grid">
@@ -2009,7 +2094,7 @@ async function undoLast() {
 }
 
 function subscribeToHistory() {
-  const q = query(collection(db, "fahrten"), orderBy("fahrtag", "desc"), limit(10));
+  const q = query(collection(db, fahrtenCol()), orderBy("fahrtag", "desc"), limit(10));
   unsubHistory = onSnapshot(q, (snap) => {
     if (snap.empty) {
       historyBody.innerHTML = '<tr><td colspan="5" class="history-empty">Noch keine Fahrten erfasst.</td></tr>';

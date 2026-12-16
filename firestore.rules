@@ -106,9 +106,7 @@ service cloud.firestore {
         && request.resource.data.sitzplatzReservePct >= 0
         && request.resource.data.sitzplatzReservePct <= 99
         && request.resource.data.neustadtReserveFuerLambrecht is int
-        && request.resource.data.neustadtReserveFuerLambrecht >= 0
-        && request.resource.data.get('onlineKontingent', 0) is int
-        && request.resource.data.get('onlineKontingent', 0) >= 0;
+        && request.resource.data.neustadtReserveFuerLambrecht >= 0;
 
       allow delete: if false;
     }
@@ -161,19 +159,36 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.anzahl is int
-          && request.resource.data.anzahl > 0;
+          && request.resource.data.anzahl > 0
+          && (!('art' in request.resource.data) || request.resource.data.art in ['gruppe', 'online']);
 
         // Bestätigen/Entfernen läuft über Löschen (+ ggf. separate Zählung)
         allow delete: if istBearbeiter() && !istFahrtArchiviert(fahrtId);
 
-        // Bearbeiten (Name / abweichende Personenzahl) – nur diese beiden Felder
+        // Bearbeiten (Name / Personenzahl / Art 'gruppe' oder 'online') – nur diese Felder
         allow update: if istBearbeiter()
           && !istFahrtArchiviert(fahrtId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'anzahl', 'erwachsene', 'kinder'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'anzahl', 'erwachsene', 'kinder', 'art'])
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.anzahl is int
-          && request.resource.data.anzahl > 0;
+          && request.resource.data.anzahl > 0
+          && (!('art' in request.resource.data) || request.resource.data.art in ['gruppe', 'online']);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Schulungsumgebung: Übungsfahrten in eigener Sammlung (inkl. Unterordner).
+    // Jeder Mitarbeiter mit Museums-E-Mail darf hier lesen, schreiben und
+    // löschen – auch vor der Freigabe. Keine Archivierung, keine Auswirkung
+    // auf echte Fahrten oder die Kassenapp.
+    // ---------------------------------------------------------
+    match /schulung_fahrten/{fahrtId} {
+      allow read: if request.auth != null;
+      allow write: if hatMuseumsEmail();
+      match /{unterordner}/{dokId} {
+        allow read: if request.auth != null;
+        allow write: if hatMuseumsEmail();
       }
     }
   }

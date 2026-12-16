@@ -29,6 +29,8 @@
 </head>
 <body>
 
+<div id="schulungBanner" class="schulung-banner hidden" role="status">🎓 SCHULUNGSMODUS – Übungsdaten, nichts davon zählt wirklich</div>
+
 <button type="button" id="themeToggleBtn" class="theme-toggle" aria-label="Design umschalten">
   <span class="theme-toggle-icon">🚉</span><span id="themeToggleLabel">Modernes Design</span>
 </button>
@@ -143,6 +145,12 @@
       <button type="button" id="logoutBtn" class="link-btn">Abmelden</button>
     </div>
 
+    <div class="schulung-box">
+      <button type="button" id="schulungToggle" class="btn btn-ghost btn-small schulung-toggle">🎓 Schulungsmodus starten (Übungsdaten)</button>
+      <button type="button" id="schulungReset" class="link-btn hidden">Übungsfahrten löschen</button>
+      <p class="field-hint">Zum Üben: getrennte Übungsfahrten, die nicht in die echte Statistik oder zur Kassenapp gelangen.</p>
+    </div>
+
     <div class="field">
       <label for="kasseInput">Dein Name / deine Kasse <span class="opt">(optional)</span></label>
       <input type="text" id="kasseInput" placeholder="z. B. Schalter 1" maxlength="24" autocomplete="off">
@@ -211,7 +219,8 @@
           <li class="activity-empty">Noch keine Reservierung hinzugefügt.</li>
         </ul>
         <div class="reservation-add-row">
-          <input type="text" id="newTripResName" placeholder="Gruppenname" maxlength="40">
+          <select id="newTripResArt" class="res-art-select" aria-label="Art der Reservierung"><option value="gruppe">Gruppe</option><option value="online">Online (pretix)</option></select>
+      <input type="text" id="newTripResName" placeholder="Gruppenname" maxlength="40">
           <input type="number" id="newTripResAnzahl" placeholder="Erwachsene" min="0" step="1" inputmode="numeric">
           <input type="number" id="newTripResKinder" placeholder="Kinder" min="0" step="1" inputmode="numeric">
           <button type="button" id="newTripResAdd" class="btn btn-ghost btn-small">+ Hinzufügen</button>
@@ -399,6 +408,7 @@
       <li class="activity-empty">Keine Reservierungen für diese Fahrt.</li>
     </ul>
     <div class="reservation-add-row">
+      <select id="reservationArt" class="res-art-select" aria-label="Art der Reservierung"><option value="gruppe">Gruppe</option><option value="online">Online (pretix)</option></select>
       <input type="text" id="reservationName" placeholder="Gruppenname" maxlength="40">
       <input type="number" id="reservationAnzahl" placeholder="Erwachsene" min="0" step="1" inputmode="numeric">
       <input type="number" id="reservationKinder" placeholder="Kinder" min="0" step="1" inputmode="numeric">
@@ -588,8 +598,9 @@
 <!-- Reservierung bearbeiten -->
 <div id="resEditOverlay" class="dialog-overlay hidden">
   <div class="dialog-card">
-    <p>Reservierte Gruppe bearbeiten</p>
+    <p>Reservierung bearbeiten</p>
     <div class="res-edit-fields">
+      <select id="resEditArt" class="res-art-select" aria-label="Art der Reservierung"><option value="gruppe">Gruppe</option><option value="online">Online (pretix)</option></select>
       <input type="text" id="resEditName" placeholder="Gruppenname" maxlength="40">
       <input type="number" id="resEditAnzahl" placeholder="Erwachsene" min="0" step="1" inputmode="numeric">
       <input type="number" id="resEditKinder" placeholder="Kinder" min="0" step="1" inputmode="numeric">
