@@ -12,6 +12,7 @@ import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
   signInWithEmailAndPassword, signInAnonymously, signOut, sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { LEKTIONEN } from "./lektionen.js";
 
 // ---------------------------------------------------------
 // TODO: Hier deine eigene Firebase-Projektkonfiguration eintragen.
@@ -20,14 +21,14 @@ import {
 // Firestore-Sicherheitsregeln (siehe firestore.rules / README.md).
 // ---------------------------------------------------------
 const firebaseConfig = {
-  apiKey: "AIzaSyCpfHTMh8zx2hmcxjF-ayIjW0lFtJcBtSM",
-  authDomain: "kuckuck-fahrkarten.firebaseapp.com",
-  databaseURL: "https://kuckuck-fahrkarten-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "kuckuck-fahrkarten",
-  storageBucket: "kuckuck-fahrkarten.firebasestorage.app",
-  messagingSenderId: "732559401683",
-  appId: "1:732559401683:web:dbfb8ef56c85c73de46a26"
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  projectId: "DEIN_PROJEKT",
+  storageBucket: "DEIN_PROJEKT.appspot.com",
+  messagingSenderId: "DEINE_SENDER_ID",
+  appId: "DEINE_APP_ID"
 };
+
 const firebaseApp = initializeApp(firebaseConfig);
 const db = getFirestore(firebaseApp);
 const auth = getAuth(firebaseApp);
@@ -1091,6 +1092,7 @@ function renderSchulungUi() {
     schulungToggleBtn.classList.toggle("is-on", schulungAktiv);
   }
   schulungResetBtn?.classList.toggle("hidden", !schulungAktiv);
+  if (typeof lernRender === "function") lernRender();
 }
 
 function setSchulung(on) {
@@ -2391,6 +2393,118 @@ function initThemeToggle() {
     applyThemeToggleLabel();
   });
 }
+
+
+// ---------------------------------------------------------
+// Interaktive Lektionen (nur im Schulungsmodus) – Inhalte in lektionen.js
+// ---------------------------------------------------------
+const LERN_KEY = "kb_lernen_v1";
+let lernFortschritt = {};
+try { lernFortschritt = JSON.parse(localStorage.getItem(LERN_KEY) || "{}") || {}; } catch (e) { /* ignore */ }
+const saveLern = () => { try { localStorage.setItem(LERN_KEY, JSON.stringify(lernFortschritt)); } catch (e) { /* ignore */ } };
+
+let lernOpen = false;
+let lernLesson = null;      // aktive Lektion (Objekt) oder null = Übersicht
+let lernStepBase = null;    // Zustand beim Start des aktuellen Schrittes
+let lernStepDone = false;
+let lernQuizPick = null;
+let lernTimer = null;
+
+const lernFab = document.createElement("button");
+lernFab.type = "button"; lernFab.id = "lernenFab"; lernFab.className = "lernen-fab hidden";
+lernFab.textContent = "🎓 Lektionen";
+const lernPanel = document.createElement("div");
+lernPanel.id = "lernenPanel"; lernPanel.className = "lernen-panel hidden"; lernPanel.setAttribute("role", "dialog");
+document.body.append(lernFab, lernPanel);
+
+function lernState() {
+  const d = currentTripData;
+  const inApp = !!(d && session && !appScreen.classList.contains("hidden"));
+  const einzel = d ? clamp0(d.einzelperson) + clamp0(d.erwachsene) + clamp0(d.kinder) : 0;
+  const total = d ? computeTotal(d) : 0;
+  const seats = d ? clamp0(d.sitzplaetze) : 0;
+  return {
+    inApp, total, einzel, fam: d ? clamp0(d.familien) : 0, grp: d ? clamp0(d.gruppen) : 0,
+    seats, reserved: reservedSum, pct: seats > 0 ? (total + reservedSum) / seats : 0,
+    fullOpen: !fullOverlay.classList.contains("hidden"),
+    res: currentReservations.map((r) => ({ id: r.id, art: r.art, tickets: r.tickets, anzahl: clamp0(r.anzahl) })),
+    resAnzahl: Object.fromEntries(currentReservations.map((r) => [r.id, clamp0(r.anzahl)]))
+  };
+}
+const lernProg = (id) => (lernFortschritt[id] ||= { step: 0, done: false });
+
+function lernRender() {
+  lernFab.classList.toggle("hidden", !schulungAktiv);
+  if (!schulungAktiv || !lernOpen) { lernPanel.classList.add("hidden"); return; }
+  lernPanel.classList.remove("hidden");
+  if (!lernLesson) {
+    lernPanel.innerHTML = `<div class="lernen-head"><strong>🎓 Lektionen für neue Kolleg:innen</strong><button type="button" class="lernen-x" data-l="close" aria-label="Schließen">✕</button></div>
+      <p class="lernen-sub">Übe Schritt für Schritt – die App erkennt automatisch, wenn du eine Aufgabe erledigt hast.</p>
+      ${LEKTIONEN.map((l) => { const p = lernProg(l.id); const n = l.schritte.length;
+        return `<button type="button" class="lernen-lesson" data-lesson="${l.id}"><span>${p.done ? "✅" : "▶"} ${l.titel}</span><small>${l.dauer} · ${p.done ? "abgeschlossen" : `Schritt ${Math.min(p.step + 1, n)}/${n}`}</small></button>`; }).join("")}`;
+    return;
+  }
+  const l = lernLesson, p = lernProg(l.id), n = l.schritte.length;
+  if (p.step >= n) {
+    p.done = true; saveLern();
+    lernPanel.innerHTML = `<div class="lernen-head"><strong>${l.titel}</strong><button type="button" class="lernen-x" data-l="close">✕</button></div>
+      <p class="lernen-done">🎉 Geschafft! Lektion abgeschlossen.</p>
+      <div class="lernen-actions"><button type="button" class="btn btn-ghost btn-small" data-l="restart">Nochmal üben</button><button type="button" class="btn btn-brass btn-small" data-l="list">Zur Übersicht</button></div>`;
+    return;
+  }
+  const st = l.schritte[p.step];
+  let body = "";
+  if (st.typ === "info") {
+    body = `<p class="lernen-text">${st.text}</p><div class="lernen-actions"><button type="button" class="btn btn-brass btn-small" data-l="next">Weiter</button></div>`;
+  } else if (st.typ === "aktion") {
+    body = `<p class="lernen-text">${st.text}</p>${st.hinweis ? `<p class="lernen-hint">💡 ${st.hinweis}</p>` : ""}
+      <p class="lernen-status ${lernStepDone ? "ok" : ""}">${lernStepDone ? "✅ Erkannt – gut gemacht!" : "⏳ Ich warte auf deine Aktion …"}</p>
+      <div class="lernen-actions"><button type="button" class="link-btn" data-l="skip">Überspringen</button>${lernStepDone ? '<button type="button" class="btn btn-brass btn-small" data-l="next">Weiter</button>' : ""}</div>`;
+  } else {
+    const fertig = lernQuizPick === st.richtig;
+    body = `<p class="lernen-text"><strong>${st.frage}</strong></p>
+      <div class="lernen-opts">${st.optionen.map((o, i) => `<button type="button" class="lernen-opt ${lernQuizPick === i ? (i === st.richtig ? "ok" : "bad") : ""}" data-pick="${i}" ${fertig ? "disabled" : ""}>${o}</button>`).join("")}</div>
+      ${lernQuizPick !== null ? `<p class="lernen-status ${fertig ? "ok" : ""}">${fertig ? "✅ Richtig! " : "❌ Leider nicht. "}${st.erklaerung}</p>` : ""}
+      <div class="lernen-actions">${fertig ? '<button type="button" class="btn btn-brass btn-small" data-l="next">Weiter</button>' : ""}</div>`;
+  }
+  lernPanel.innerHTML = `<div class="lernen-head"><strong>${l.titel}</strong><button type="button" class="lernen-x" data-l="close" aria-label="Schließen">✕</button></div>
+    <div class="lernen-bar"><span style="width:${Math.round((p.step / n) * 100)}%"></span></div>
+    <p class="lernen-sub">Schritt ${p.step + 1} von ${n}</p>${body}
+    <button type="button" class="link-btn lernen-back" data-l="list">‹ Übersicht</button>`;
+}
+
+function lernStartStep() {
+  lernStepBase = lernState(); lernStepDone = false; lernQuizPick = null; lernRender();
+}
+function lernTick() {
+  if (!schulungAktiv || !lernOpen || !lernLesson) return;
+  const p = lernProg(lernLesson.id);
+  const st = lernLesson.schritte[p.step];
+  if (!st || st.typ !== "aktion" || lernStepDone) return;
+  if (st.check(lernState(), lernStepBase)) { lernStepDone = true; lernRender(); }
+}
+function lernNext() {
+  const p = lernProg(lernLesson.id); p.step += 1; saveLern();
+  if (p.step >= lernLesson.schritte.length) { lernRender(); return; }
+  lernStartStep();
+}
+lernFab.addEventListener("click", () => { lernOpen = !lernOpen; lernRender(); });
+lernPanel.addEventListener("click", (ev) => {
+  const t = ev.target.closest("button"); if (!t) return;
+  if (t.dataset.lesson) {
+    lernLesson = LEKTIONEN.find((x) => x.id === t.dataset.lesson);
+    const p = lernProg(lernLesson.id); if (p.done) { p.step = 0; p.done = false; saveLern(); }
+    lernStartStep(); return;
+  }
+  if (t.dataset.pick !== undefined) { lernQuizPick = parseInt(t.dataset.pick, 10); lernRender(); return; }
+  switch (t.dataset.l) {
+    case "close": lernOpen = false; lernRender(); break;
+    case "list": lernLesson = null; lernRender(); break;
+    case "next": case "skip": lernNext(); break;
+    case "restart": { const p = lernProg(lernLesson.id); p.step = 0; p.done = false; saveLern(); lernStartStep(); break; }
+  }
+});
+lernTimer = setInterval(lernTick, 600);
 
 // ---------------------------------------------------------
 // Start

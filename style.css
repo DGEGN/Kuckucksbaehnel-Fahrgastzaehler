@@ -2170,3 +2170,31 @@ html[data-theme] .reservation-anzahl { flex: 1 1 auto; }
 .res-ticket { display: flex; flex-direction: column; gap: 2px; font-size: 0.72rem; font-weight: 600; }
 .res-ticket input { width: 100%; padding: 8px 10px; border: 1px solid #c9bda4; border-radius: 8px; font-size: 0.9rem; background: #fff; color: #222; }
 .res-tickets-text { display: block; font-size: 0.72rem; opacity: 0.8; margin-top: 2px; }
+
+/* Interaktive Lektionen */
+.lernen-fab { position: fixed; left: 12px; bottom: 12px; z-index: 9000; padding: 10px 14px; border-radius: 999px; border: 2px solid #f5b800; background: #222; color: #f5b800; font-weight: 700; font-size: 0.85rem; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: pointer; }
+.lernen-fab.hidden, .lernen-panel.hidden { display: none !important; }
+.lernen-panel { position: fixed; left: 8px; right: 8px; bottom: 62px; z-index: 9000; max-width: 460px; max-height: 62dvh; overflow-y: auto; background: #fffdf6; color: #222; border: 2px solid #f5b800; border-radius: 14px; padding: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.4); font-size: 0.92rem; }
+.lernen-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.lernen-x { border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; color: #222; }
+.lernen-sub { margin: 2px 0 8px; font-size: 0.78rem; opacity: .75; }
+.lernen-lesson { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; margin-bottom: 8px; padding: 10px 12px; border: 1px solid #d8cdb2; border-radius: 10px; background: #fff; color: #222; font-weight: 700; cursor: pointer; }
+.lernen-lesson small { font-weight: 400; opacity: .7; }
+.lernen-bar { height: 6px; border-radius: 3px; background: #e6dcc4; overflow: hidden; }
+.lernen-bar span { display: block; height: 100%; background: #f5b800; transition: width .3s; }
+.lernen-text { margin: 6px 0; line-height: 1.4; }
+.lernen-hint { margin: 4px 0; font-size: 0.8rem; opacity: .8; }
+.lernen-status { margin: 8px 0; padding: 6px 8px; border-radius: 8px; background: #f3ecd9; font-size: 0.85rem; }
+.lernen-status.ok { background: #dff3df; }
+.lernen-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+.lernen-opts { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.lernen-opt { text-align: left; padding: 9px 10px; border: 1px solid #c9bda4; border-radius: 8px; background: #fff; color: #222; cursor: pointer; font-size: 0.88rem; }
+.lernen-opt.ok { background: #dff3df; border-color: #4a9b4a; }
+.lernen-opt.bad { background: #fbe0e0; border-color: #c24; }
+.lernen-done { font-size: 1.05rem; font-weight: 700; margin: 10px 0; }
+.lernen-back { margin-top: 8px; }
+html[data-theme] .lernen-panel button.lernen-opt,
+html[data-theme] .lernen-panel button.lernen-lesson { color: #222 !important; background: #fff; font-family: inherit; opacity: 1; }
+html[data-theme] .lernen-panel button.lernen-opt.ok { background: #dff3df; }
+html[data-theme] .lernen-panel button.lernen-opt.bad { background: #fbe0e0; }
+html[data-theme] .lernen-panel .lernen-back, html[data-theme] .lernen-panel .lernen-actions .link-btn { color: #8a5a00; }
