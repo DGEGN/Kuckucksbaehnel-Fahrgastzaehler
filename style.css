@@ -2198,3 +2198,10 @@ html[data-theme] .lernen-panel button.lernen-lesson { color: #222 !important; ba
 html[data-theme] .lernen-panel button.lernen-opt.ok { background: #dff3df; }
 html[data-theme] .lernen-panel button.lernen-opt.bad { background: #fbe0e0; }
 html[data-theme] .lernen-panel .lernen-back, html[data-theme] .lernen-panel .lernen-actions .link-btn { color: #8a5a00; }
+
+/* Installieren-Knopf (PWA) */
+.install-btn { position: fixed; right: 12px; bottom: 64px; z-index: 8000; padding: 10px 14px; border-radius: 999px; border: 2px solid #b8893a; background: #263c2b; color: #f3d98a; font-weight: 700; font-size: 0.85rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); cursor: pointer; }
+.install-btn.hidden { display: none !important; }
+.install-hint-overlay { position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.install-hint-card { background: #fffdf6; color: #222; border-radius: 14px; padding: 18px; max-width: 360px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.install-hint-card p { margin: 10px 0 14px; line-height: 1.45; }

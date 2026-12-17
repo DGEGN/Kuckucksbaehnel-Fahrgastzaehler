@@ -21,13 +21,12 @@ import { LEKTIONEN } from "./lektionen.js";
 // Firestore-Sicherheitsregeln (siehe firestore.rules / README.md).
 // ---------------------------------------------------------
 const firebaseConfig = {
-  apiKey: "AIzaSyCpfHTMh8zx2hmcxjF-ayIjW0lFtJcBtSM",
-  authDomain: "kuckuck-fahrkarten.firebaseapp.com",
-  databaseURL: "https://kuckuck-fahrkarten-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "kuckuck-fahrkarten",
-  storageBucket: "kuckuck-fahrkarten.firebasestorage.app",
-  messagingSenderId: "732559401683",
-  appId: "1:732559401683:web:dbfb8ef56c85c73de46a26"
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  projectId: "DEIN_PROJEKT",
+  storageBucket: "DEIN_PROJEKT.appspot.com",
+  messagingSenderId: "DEINE_SENDER_ID",
+  appId: "DEINE_APP_ID"
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
@@ -2508,6 +2507,47 @@ lernPanel.addEventListener("click", (ev) => {
   }
 });
 lernTimer = setInterval(lernTick, 600);
+
+
+// ---------------------------------------------------------
+// App installieren (PWA): Installieren-Knopf + Service Worker
+// ---------------------------------------------------------
+const installBtn = el("installBtn");
+let installPrompt = null;
+const istInstalliert = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const istIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").catch(() => { /* ignore */ });
+}
+function zeigeInstallHinweis() {
+  const ov = document.createElement("div");
+  ov.className = "install-hint-overlay";
+  ov.innerHTML = `<div class="install-hint-card"><strong>📲 App installieren</strong>
+    <p>${istIos()
+      ? "Tippe unten in Safari auf <b>Teilen</b> (Quadrat mit Pfeil) und wähle <b>„Zum Home-Bildschirm“</b>."
+      : "Öffne das Browser-Menü (⋮) und wähle <b>„App installieren“</b> bzw. <b>„Zum Startbildschirm hinzufügen“</b>."}</p>
+    <button type="button" class="btn btn-brass btn-small">Verstanden</button></div>`;
+  ov.addEventListener("click", () => ov.remove());
+  document.body.appendChild(ov);
+}
+function renderInstallBtn() {
+  if (!installBtn) return;
+  const zeigen = !istInstalliert() && (installPrompt || istIos());
+  installBtn.classList.toggle("hidden", !zeigen);
+}
+window.addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); installPrompt = ev; renderInstallBtn(); });
+window.addEventListener("appinstalled", () => { installPrompt = null; renderInstallBtn(); showToast("App installiert."); });
+installBtn?.addEventListener("click", async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch (e) { /* ignore */ }
+    installPrompt = null; renderInstallBtn();
+  } else {
+    zeigeInstallHinweis();
+  }
+});
+renderInstallBtn();
 
 // ---------------------------------------------------------
 // Start
