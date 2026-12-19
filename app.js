@@ -30,7 +30,6 @@ const firebaseConfig = {
   appId: "1:732559401683:web:dbfb8ef56c85c73de46a26"
 };
 
-
 const firebaseApp = initializeApp(firebaseConfig);
 const db = getFirestore(firebaseApp);
 const auth = getAuth(firebaseApp);
@@ -191,7 +190,7 @@ const logoutBtn = el("logoutBtn");
 const logoutBtnApp = el("logoutBtnApp");
 const setupBackToRoleBtn = el("setupBackToRole");
 const fahrtagInput = el("fahrtag");
-const zugGroup = el("zugGroup");
+const withSonderzugInput = el("withSonderzug");
 const standortGroup = el("standortGroup");
 const sitzplaetzeInput = el("sitzplaetze");
 const wagenGrid = el("wagenGrid");
@@ -318,7 +317,6 @@ let unsubHistory = null;
 let unsubSetupList = null;
 let newTripVisible = false;
 let selectedStandort = null;
-let selectedZug = null;
 let pendingGruppe = 1;
 let numpadValue = "";
 let numpadOnConfirm = null;
@@ -887,9 +885,6 @@ function initSetupScreen() {
     btn.addEventListener("click", () => selectStandort(btn.dataset.standort));
   });
 
-  zugGroup.querySelectorAll(".toggle-btn").forEach((btn) => {
-    btn.addEventListener("click", () => selectZug(btn.dataset.zug));
-  });
 
   renderWagenGrid();
 
@@ -901,7 +896,7 @@ function initSetupScreen() {
   sitzplaetzeOverrideInput.addEventListener("input", updateWagenTotal);
 
   renderNewTripReservations();
-  newTripResAddBtn.addEventListener("click", addNewTripReservation);
+  newTripResAddBtn?.addEventListener("click", addNewTripReservation);
   reservationAddBtn.addEventListener("click", addReservation);
   resEditCancelBtn?.addEventListener("click", closeResEdit);
   resEditSaveBtn?.addEventListener("click", saveResEdit);
@@ -913,7 +908,7 @@ function initSetupScreen() {
 function setNewTripVisible(visible) {
   newTripVisible = visible;
   newTripForm.classList.toggle("hidden", !visible);
-  toggleNewTripBtn.textContent = visible ? "Abbrechen" : "+ Neue Fahrt anlegen";
+  toggleNewTripBtn.textContent = visible ? "Abbrechen" : "+ Neuen Fahrtag anlegen";
 }
 
 function renderWagenGrid() {
@@ -1134,7 +1129,7 @@ schulungResetBtn?.addEventListener("click", () => openDoubleConfirm(
 
 function subscribeToExistingTrips() {
   existingTripsList.innerHTML = '<p class="trip-empty">Lade Fahrten…</p>';
-  const q = query(collection(db, fahrtenCol()), orderBy("fahrtag", "desc"), limit(60));
+  const q = query(collection(db, fahrtenCol()), orderBy("fahrtag", "desc"), limit(200));
   unsubSetupList = onSnapshot(q, renderExistingTrips, () => {
     existingTripsList.innerHTML = '<p class="trip-empty">Fahrten konnten nicht geladen werden.</p>';
   });
@@ -1155,17 +1150,25 @@ function renderExistingTrips(snap) {
   if (snap) lastTripsSnap = snap; else snap = lastTripsSnap;
   if (!snap) return;
   if (snap.empty) {
-    existingTripsList.innerHTML = '<p class="trip-empty">Noch keine Fahrten angelegt.</p>';
+    existingTripsList.innerHTML = '<p class="trip-empty">Noch keine Fahrtage angelegt.</p>';
     if (currentUser?.rolle !== "betrachter") setNewTripVisible(true);
     return;
   }
-  const future = [], current = [], past = [];
+  // nach Fahrtag gruppieren (die Abfrage liefert absteigend nach Datum)
+  const tage = new Map();
   snap.forEach((docSnap) => {
-    const diff = tripDayDiff(docSnap.data().fahrtag || todayISO());
-    if (diff > TRIP_WINDOW_DAYS) future.push(docSnap);
-    else if (diff < -TRIP_WINDOW_DAYS) past.push(docSnap);
-    else current.push(docSnap);
+    const tag = docSnap.data().fahrtag || todayISO();
+    if (!tage.has(tag)) tage.set(tag, []);
+    tage.get(tag).push(docSnap);
   });
+  const future = [], current = [], past = [];
+  for (const [tag, docs] of tage) {
+    const diff = tripDayDiff(tag);
+    const eintrag = [tag, docs];
+    if (diff > TRIP_WINDOW_DAYS) future.push(eintrag);
+    else if (diff < -TRIP_WINDOW_DAYS) past.push(eintrag);
+    else current.push(eintrag);
+  }
 
   existingTripsList.innerHTML = "";
   const addToggle = (key, count, labelShow, labelHide) => {
@@ -1179,58 +1182,75 @@ function renderExistingTrips(snap) {
     existingTripsList.appendChild(btn);
   };
 
-  addToggle("future", future.length, "▾ Zukünftige Fahrten einblenden", "▴ Zukünftige Fahrten ausblenden");
-  if (showTripGroups.future) future.forEach(renderTripItem);
+  addToggle("future", future.length, "▾ Zukünftige Fahrtage einblenden", "▴ Zukünftige Fahrtage ausblenden");
+  if (showTripGroups.future) future.slice().reverse().forEach(([t, d]) => renderDayItem(t, d));
   if (!current.length) {
     const p = document.createElement("p");
     p.className = "trip-empty";
-    p.textContent = `Keine Fahrten von heute ±${TRIP_WINDOW_DAYS} Tagen.`;
+    p.textContent = `Keine Fahrtage von heute ±${TRIP_WINDOW_DAYS} Tagen.`;
     existingTripsList.appendChild(p);
   }
-  current.forEach(renderTripItem);
-  addToggle("past", past.length, "▾ Vergangene Fahrten einblenden", "▴ Vergangene Fahrten ausblenden");
-  if (showTripGroups.past) past.forEach(renderTripItem);
+  current.forEach(([t, d]) => renderDayItem(t, d));
+  addToggle("past", past.length, "▾ Vergangene Fahrtage einblenden", "▴ Vergangene Fahrtage ausblenden");
+  if (showTripGroups.past) past.forEach(([t, d]) => renderDayItem(t, d));
 }
 
-function renderTripItem(docSnap) {
-  {
-    const d = docSnap.data();
-    const total = computeTotal(d);
-    const seats = clamp0(d.sitzplaetze);
-    const archiviert = isFahrtArchiviert(d.fahrtag);
+// Ein Fahrtag mit einem Knopf je Zug
+function renderDayItem(fahrtag, docs) {
+  const archiviert = isFahrtArchiviert(fahrtag);
+  const istBearbeiter = currentUser?.rolle !== "betrachter";
+  const byZug = new Map(docs.map((d) => [d.data().zug, d]));
+  const vorlage = docs[0].data();
 
-    const item = document.createElement("div");
-    item.className = "trip-item";
+  const item = document.createElement("div");
+  item.className = "trip-day";
 
-    const joinBtn = document.createElement("button");
-    joinBtn.type = "button";
-    joinBtn.className = "trip-item-join";
-    joinBtn.innerHTML = `
-      <span class="trip-item-main">
-        <span class="trip-item-date">${formatDateDE(d.fahrtag)}</span>
-        <span class="trip-item-standort">${ZUG_LABEL[d.zug] || d.zug}${archiviert ? ' · <span class="trip-item-archiv">🔒 archiviert</span>' : ""}</span>
-      </span>
-      <span class="trip-item-stats">${total} / ${seats} Plätze</span>
-      <span class="trip-item-arrow">›</span>
-    `;
-    joinBtn.addEventListener("click", () => joinExistingFahrt(docSnap.id, d));
-    item.appendChild(joinBtn);
-
-    if (currentUser?.rolle !== "betrachter" && !archiviert) {
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "trip-item-delete";
-      delBtn.setAttribute("aria-label", "Fahrt löschen");
-      delBtn.textContent = "🗑";
-      delBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        confirmDeleteFahrt(docSnap.id, d);
-      });
-      item.appendChild(delBtn);
-    }
-
-    existingTripsList.appendChild(item);
+  const head = document.createElement("div");
+  head.className = "trip-day-head";
+  head.innerHTML = `<span class="trip-item-date">${formatDateDE(fahrtag)}</span>${archiviert ? '<span class="trip-item-archiv">🔒 archiviert</span>' : ""}`;
+  if (istBearbeiter && !archiviert) {
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "trip-item-delete";
+    delBtn.setAttribute("aria-label", "Fahrtag löschen");
+    delBtn.textContent = "🗑";
+    delBtn.addEventListener("click", () => confirmDeleteFahrtag(fahrtag, docs));
+    head.appendChild(delBtn);
   }
+  item.appendChild(head);
+
+  const row = document.createElement("div");
+  row.className = "trip-day-trains";
+  const zuege = [...ZUG_REIHENFOLGE, ...[...byZug.keys()].filter((z) => !ZUG_REIHENFOLGE.includes(z))];
+  zuege.forEach((zug) => {
+    const docSnap = byZug.get(zug);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    if (docSnap) {
+      const d = docSnap.data();
+      btn.className = "trip-train-btn";
+      btn.innerHTML = `<strong>${ZUG_LABEL[zug] || zug}</strong><small>${computeTotal(d)} / ${clamp0(d.sitzplaetze)}</small>`;
+      btn.addEventListener("click", () => joinExistingFahrt(docSnap.id, d));
+    } else if (istBearbeiter && !archiviert && ZUEGE_STANDARD.includes(zug)) {
+      btn.className = "trip-train-btn missing";
+      btn.innerHTML = `<strong>+ ${ZUG_LABEL[zug]}</strong><small>anlegen</small>`;
+      btn.addEventListener("click", () => createMissingTrainAndJoin(fahrtag, zug, vorlage));
+    } else {
+      return;
+    }
+    row.appendChild(btn);
+  });
+  item.appendChild(row);
+  existingTripsList.appendChild(item);
+}
+
+function confirmDeleteFahrtag(fahrtag, docs) {
+  if (isFahrtArchiviert(fahrtag)) { showToast("Archivierte Fahrten können nicht mehr gelöscht werden."); return; }
+  openConfirm(
+    `Fahrtag ${formatDateDE(fahrtag)} mit allen Zügen (${docs.map((d) => ZUG_LABEL[d.data().zug] || d.data().zug).join(", ")}) wirklich löschen? Alle Zählungen und Reservierungen gehen dabei unwiderruflich verloren.`,
+    async () => { for (const d of docs) await deleteFahrt(d.id); },
+    "Ja, löschen"
+  );
 }
 
 function confirmDeleteFahrt(docId, data) {
@@ -1283,69 +1303,68 @@ function selectStandort(value) {
   });
 }
 
-function selectZug(value) {
-  selectedZug = value;
-  zugGroup.querySelectorAll(".toggle-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.zug === value);
-  });
-}
-
 function showSetupError(msg) { setupError.textContent = msg; }
 function showSetupInfo(msg) { setupInfo.textContent = msg; }
 
+const ZUEGE_STANDARD = ["d3", "d4", "d5", "d6"];
+const ZUG_REIHENFOLGE = ["d3", "d4", "d5", "d6", "sonderzug"];
+
+// Legt einen Fahrtag mit allen Zügen an (D3–D6, optional Sonderzug). Vorhandene Züge bleiben unverändert.
 async function startSession() {
   showSetupError(""); showSetupInfo("");
 
   const fahrtag = fahrtagInput.value;
   const sitzplaetze = parseInt(sitzplaetzeInput.value, 10);
-  const kasse = kasseInput.value.trim() || "Kasse";
   const wagenAuswahl = Array.from(selectedWagen);
 
-  if (!selectedStandort) { showSetupError("Bitte oben zuerst Neustadt oder Lambrecht auswählen."); return; }
   if (!fahrtag) { showSetupError("Bitte einen Fahrtag wählen."); return; }
-  if (!selectedZug) { showSetupError("Bitte einen Zug auswählen (D3, D4, D5, D6 oder Sonderzug)."); return; }
   if (!sitzplaetze || sitzplaetze < 1) { showSetupError("Bitte mindestens einen Wagen auswählen oder eine abweichende Sitzplatzzahl eingeben."); return; }
 
   startBtn.disabled = true;
-  startBtn.textContent = "Verbinde…";
+  startBtn.textContent = "Lege an…";
 
   try {
-    const docId = `${fahrtag}_${selectedZug}`;
-    const ref = doc(db, fahrtenCol(), docId);
-    const snap = await getDoc(ref);
-
-    if (snap.exists()) {
-      const data = snap.data();
-      if (data.sitzplaetze !== sitzplaetze || wagenAuswahl.length) {
-        await updateDoc(ref, { sitzplaetze, wagen: wagenAuswahl, aktualisiert: serverTimestamp() });
-      }
-      showSetupInfo(`Fahrt gefunden – bisher ${computeTotal(data)} Fahrgäste gezählt (Neustadt + Lambrecht zusammen). Du zählst live mit.`);
-    } else {
+    const zuege = [...ZUEGE_STANDARD, ...(withSonderzugInput?.checked ? ["sonderzug"] : [])];
+    let neu = 0;
+    for (const zug of zuege) {
+      const ref = doc(db, fahrtenCol(), `${fahrtag}_${zug}`);
+      const snap = await getDoc(ref);
+      if (snap.exists()) continue;
       await setDoc(ref, {
-        fahrtag, zug: selectedZug, sitzplaetze, wagen: wagenAuswahl,
+        fahrtag, zug, sitzplaetze, wagen: wagenAuswahl,
         einzelperson: 0, familien: 0, gruppen: 0,
         erstellt: serverTimestamp(), aktualisiert: serverTimestamp()
       });
+      neu += 1;
     }
-
-    if (pendingNewTripReservations.length) {
-      await Promise.all(pendingNewTripReservations.map((r) =>
-        addDoc(collection(ref, "reservierungen"), { name: r.name, anzahl: r.anzahl, erwachsene: r.erwachsene, kinder: r.kinder, art: resArt(r), ...(r.tickets ? { tickets: r.tickets } : {}), erstellt: serverTimestamp() })
-      ));
-      pendingNewTripReservations = [];
-      renderNewTripReservations();
-    }
-
-    session = { fahrtag, zug: selectedZug, standort: selectedStandort, kasse, sitzplaetze, rolle: currentUser.rolle };
-    docRef = ref;
-    localStorage.setItem(LS_KEY, JSON.stringify({ kasse, standort: selectedStandort }));
-    if (unsubSetupList) { unsubSetupList(); unsubSetupList = null; }
-    enterApp();
+    showSetupInfo(neu
+      ? `Fahrtag ${formatDateDE(fahrtag)} angelegt (${neu} ${neu === 1 ? "Zug" : "Züge"}). Wähle jetzt oben in der Liste deinen Zug.`
+      : `Für ${formatDateDE(fahrtag)} gibt es bereits alle Züge. Wähle in der Liste deinen Zug.`);
+    setNewTripVisible(false);
   } catch (err) {
     showSetupError("Fehler: " + err.message);
   } finally {
     startBtn.disabled = false;
-    startBtn.textContent = "Zählung starten";
+    startBtn.textContent = "Fahrtag mit allen Zügen anlegen";
+  }
+}
+
+// Fehlenden Zug eines vorhandenen Fahrtags anlegen (Wagen/Sitzplätze vom ersten vorhandenen Zug übernehmen) und beitreten
+async function createMissingTrainAndJoin(fahrtag, zug, vorlage) {
+  try {
+    const ref = doc(db, fahrtenCol(), `${fahrtag}_${zug}`);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        fahrtag, zug, sitzplaetze: clamp0(vorlage.sitzplaetze), wagen: vorlage.wagen || [],
+        einzelperson: 0, familien: 0, gruppen: 0,
+        erstellt: serverTimestamp(), aktualisiert: serverTimestamp()
+      });
+    }
+    const fresh = await getDoc(ref);
+    await joinExistingFahrt(ref.id, fresh.data());
+  } catch (err) {
+    showSetupError("Fehler: " + err.message);
   }
 }
 
@@ -1473,8 +1492,7 @@ function leaveApp() {
   if (session?.standort) selectStandort(session.standort);
   kasseInput.value = session?.kasse || "";
   selectedWagen = new Set();
-  selectedZug = null;
-  zugGroup.querySelectorAll(".toggle-btn").forEach((btn) => btn.classList.remove("active"));
+  if (withSonderzugInput) withSonderzugInput.checked = false;
   seatOverrideField.classList.add("hidden");
   sitzplaetzeOverrideInput.value = "";
   toggleSeatOverrideBtn.textContent = "abweichende Gesamtzahl…";
@@ -1913,6 +1931,7 @@ async function saveResEdit() {
 
 // --- Vorreservierte Gruppen beim Anlegen einer NEUEN Fahrt (noch ohne docRef) ---
 function renderNewTripReservations() {
+  if (!newTripReservationsList) return;
   if (!pendingNewTripReservations.length) {
     newTripReservationsList.innerHTML = '<li class="activity-empty">Noch keine Reservierung hinzugefügt.</li>';
     return;

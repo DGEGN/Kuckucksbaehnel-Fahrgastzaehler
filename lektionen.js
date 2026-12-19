@@ -21,7 +21,7 @@ export const LEKTIONEN = [
       { typ: "info", text: "Du übst jetzt in einer Übungsfahrt – nichts davon landet in der echten Statistik. Tippe unten auf „Weiter“, sobald du bereit bist." },
       {
         typ: "aktion",
-        text: "Wähle oben deinen Standort (z. B. Neustadt) und tippe auf „+ Neue Fahrt anlegen“. Wähle heute, irgendeinen Zug, einen Wagen – und starte die Fahrt mit „Fahrt anlegen und starten“.",
+        text: "Wähle oben deinen Standort (z. B. Neustadt). Tippe auf „+ Neuen Fahrtag anlegen“, wähle heute und einen Wagen und lege den Fahrtag mit allen Zügen an. Tippe dann in der Liste bei deinem Fahrtag auf einen Zug (z. B. D3).",
         hinweis: "Tipp: Mit „abweichende Gesamtzahl…“ kannst du auch eine kleine Platzzahl wie 12 eingeben – das brauchst du in Lektion 3.",
         check: (c) => c.inApp
       },
@@ -41,7 +41,7 @@ export const LEKTIONEN = [
     titel: "2 · Reservierungen",
     dauer: "ca. 5 Min.",
     schritte: [
-      { typ: "info", text: "Öffne deine Übungsfahrt (oder lege eine an). Du findest das Panel „Reservierte Gruppen“ direkt unter der Sitzplatzanzeige." },
+      { typ: "info", text: "Öffne deinen Übungs-Zug (oder lege einen Fahrtag an und wähle einen Zug). Du findest das Panel „Reservierte Gruppen“ direkt unter der Sitzplatzanzeige." },
       {
         typ: "aktion",
         text: "Lege eine Gruppenreservierung an: Art „Gruppe“, Name „Schulklasse“, 8 Erwachsene und 2 Kinder → „+ Hinzufügen“.",
@@ -77,7 +77,7 @@ export const LEKTIONEN = [
     schritte: [
       {
         typ: "aktion",
-        text: "Du brauchst eine Übungsfahrt mit wenigen Plätzen. Lege eine neue Fahrt an und gib unter „abweichende Gesamtzahl…“ z. B. 10 Sitzplätze ein – oder nutze eine Fahrt mit höchstens 20 Plätzen.",
+        text: "Du brauchst eine Übungsfahrt mit wenigen Plätzen. Lege einen neuen Fahrtag an und gib unter „abweichende Gesamtzahl…“ z. B. 10 Sitzplätze ein – oder nutze einen Zug mit höchstens 20 Plätzen.",
         check: (c) => c.inApp && c.seats > 0 && c.seats <= 20
       },
       { typ: "aktion", text: "Fülle den Zug auf mindestens 50 %: Du siehst einen gelben Warnhinweis.", check: (c) => c.inApp && c.pct >= 0.5 },
@@ -102,9 +102,9 @@ export const LEKTIONEN = [
         erklaerung: "Fahrten sind nach dem Fahrtag automatisch archiviert: nur Ansehen und Export."
       },
       {
-        typ: "quiz", frage: "Kasse 1 (Neustadt) und Kasse 2 (Elmstein) zählen denselben Zug D3. Wie legst du die Fahrt an?",
-        optionen: ["Jede Kasse legt eine eigene Fahrt an", "Eine Fahrt wird angelegt, alle anderen Kassen treten ihr bei", "Nur Neustadt darf zählen"], richtig: 1,
-        erklaerung: "Pro Zug und Fahrtag gibt es nur eine Fahrt. Alle Kassen treten ihr bei – der Standort wird bei jeder Zählung mitgespeichert."
+        typ: "quiz", frage: "Kasse 1 (Neustadt) und Kasse 2 (Elmstein) zählen beide den Zug D3. Wie gehst du vor?",
+        optionen: ["Jede Kasse legt einen eigenen Fahrtag an", "Der Fahrtag wird einmal angelegt; alle Kassen wählen dort denselben Zug", "Nur Neustadt darf zählen"], richtig: 1,
+        erklaerung: "Pro Fahrtag gibt es D3–D6 nur einmal. Alle Kassen wählen denselben Zug in der Liste – der Standort wird bei jeder Zählung mitgespeichert."
       },
       {
         typ: "quiz", frage: "Eine Online-Familienkarte (pretix) wird reserviert. Wie viele Personen sind das?",
@@ -112,9 +112,9 @@ export const LEKTIONEN = [
         erklaerung: "Familie = 4 Personen (2 Erwachsene + 2 Kinder). Die App rechnet das aus den Tickets automatisch."
       },
       {
-        typ: "quiz", frage: "Du hast aus Versehen eine Fahrt für denselben Zug doppelt angelegt. Was tust du?",
-        optionen: ["Beide benutzen", "Die doppelte Fahrt in der Liste löschen (Papierkorb) und nur eine verwenden", "Zählung zurücksetzen"], richtig: 1,
-        erklaerung: "Doppelte Fahrten führen zu falschen Zahlen. Lösche die überflüssige, solange sie noch nicht archiviert ist."
+        typ: "quiz", frage: "Ein Fahrtag wurde aus Versehen falsch angelegt. Was tust du?",
+        optionen: ["Trotzdem benutzen", "Den Fahrtag in der Liste löschen (Papierkorb) und neu anlegen", "Zählung zurücksetzen"], richtig: 1,
+        erklaerung: "Falsch angelegte Fahrtage führen zu falschen Zahlen. Lösche ihn mit dem Papierkorb, solange er noch nicht archiviert ist, und lege ihn neu an."
       },
       {
         typ: "quiz", frage: "Wozu dient der Betrachter-Modus?",

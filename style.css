@@ -2205,3 +2205,16 @@ html[data-theme] .lernen-panel .lernen-back, html[data-theme] .lernen-panel .ler
 .install-hint-overlay { position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .install-hint-card { background: #fffdf6; color: #222; border-radius: 14px; padding: 18px; max-width: 360px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .install-hint-card p { margin: 10px 0 14px; line-height: 1.45; }
+
+/* Fahrtag mit Zug-Knöpfen */
+.trip-day { border: 1px solid #d9caa1; border-radius: 12px; padding: 10px; background: #fffdf6; }
+.trip-day-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.trip-day-head .trip-item-date { flex: 1; }
+.trip-day-head .trip-item-archiv { font-size: 0.75rem; opacity: .75; }
+.trip-day-trains { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.trip-train-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border: 2px solid #b8893a; border-radius: 10px; background: #fff; color: #222; font-family: inherit; cursor: pointer; }
+.trip-train-btn strong { font-size: 1.05rem; }
+.trip-train-btn small { font-size: 0.78rem; opacity: .75; }
+.trip-train-btn:active { background: #f3ecd9; }
+.trip-train-btn.missing { border-style: dashed; border-color: #b9ad90; opacity: .85; }
+.check-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 12px; font-size: 0.9rem; }

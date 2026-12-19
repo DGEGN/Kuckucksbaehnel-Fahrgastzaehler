@@ -477,3 +477,53 @@ Beim Erreichen von 100 % wird `assets/sounds/voll-besetzt.mp3` (Schulgong, ca. 5
 ## Fahrtenliste (Fahrt beitreten)
 
 Direkt sichtbar sind nur Fahrten von **heute ±2 Tagen**. Zukünftige und vergangene Fahrten lassen sich über die Knöpfe oberhalb bzw. unterhalb der Liste ein- und ausblenden (mit Anzahl der versteckten Fahrten). Geladen werden die jüngsten 60 Fahrten.
+
+## Bedienungsanleitung als Webseite
+
+`anleitung.html` ist die Bedienungsanleitung als responsive Webseite (Inhaltsverzeichnis, Hell/Design-Umschalter passend zur App, Druckansicht). Die Bilder liegen in `assets/anleitung/`. Aus der App wird sie über „📄 Bedienungsanleitung“ geöffnet; das PDF (`bedienungsanleitung.pdf`) bleibt zusätzlich als Download erhalten.
+
+## Online-Tickets aus der Kassenapp
+
+Die Fahrgastzählapp liest `verkaeufe/{Fahrtag}_{standort}/eintraege` (Standorte neustadt, lambrecht, elmstein), summiert die Einträge mit `zahlweise == "online"` (`anzahl`, Ticketart mit „famil“ im Schlüssel = 4 Personen) und zeigt unter der Sitzplatzanzeige „Davon Online-Tickets: N Personen“ – in der Bearbeiter- und Betrachter-Ansicht. Reine Anzeige: Die Belegung kommt weiter aus den Zählern der Fahrt, es wird nichts zusätzlich von „Frei“ abgezogen. Die Zahl gilt je Fahrtag, nicht je Zug. Es sind keine Regeländerungen nötig, solange `verkaeufe` für angemeldete Konten lesbar ist.
+
+## Reservierungsart: Gruppe oder Online (pretix)
+
+Jede Reservierung (`fahrten/{id}/reservierungen/{resId}`) hat das Feld **`art`**: `"gruppe"` oder `"online"`.
+- Beim Anlegen (auch bei „Neue Fahrt“) gibt es eine Auswahl „Gruppe / Online (pretix)“; bei Online ist `name` die Bestellnummer bzw. der Name aus pretix.
+- Über ✏️ ist `art` änderbar. Alte Reservierungen ohne `art` gelten als `"gruppe"`.
+- Die Liste zeigt bei Online ein blaues Label; die Platzberechnung ist unverändert (beide Arten reservieren Plätze).
+- Beim „✓ Angekommen“ wird `art` im Ereignis (`ereignisse`) mitgespeichert; der Bericht ergänzt „(Online)“.
+- Regeln: `art` darf nur `gruppe`/`online` sein; beim Update ist `art` zusätzlich erlaubt.
+
+## Schulungsumgebung
+
+Schalter „🎓 Schulungsmodus“ auf der Startseite (nur Bearbeiter) oder Link `index.html?schulung`. Alle Fahrten, Ereignisse und Reservierungen liegen dann in der Sammlung **`schulung_fahrten`** (gleiche Unterstruktur), nie in `fahrten`. Dazu: Banner, keine Archivierung, keine Online-Tickets, Knopf „Übungsfahrten löschen“. **Neue Regel nötig** (siehe `firestore.rules`, Abschnitt `schulung_fahrten`): Lesen für Angemeldete, Schreiben mit Museums-E-Mail. In die gemeinsame Regeldatei mit der Kassenapp bitte nur diesen Abschnitt und die `art`-Änderungen übernehmen.
+
+## Online-Reservierungen mit Tickets (`tickets`)
+
+Bei `art: "online"` speichert jede Reservierung zusätzlich die Map **`tickets`** mit ganzen Zahlen je Ticketart; nur Arten mit Anzahl > 0 werden gespeichert, z. B. `{ ra: 2, rk: 2 }`.
+Schlüssel: `ea` Einfach Erwachsene, `ek` Einfach Kind, `ef` Einfach Familie, `ra` Hin/Rück Erwachsene, `rk` Hin/Rück Kind, `rf` Hin/Rück Familie.
+- Eingabe: bei „Online (pretix)“ erscheinen sechs Zähler statt der Felder Erwachsene/Kinder.
+- `anzahl`, `erwachsene`, `kinder` werden automatisch berechnet: Erwachsene/Kind = 1 Person, Familie = 4 Personen (**2 Erwachsene + 2 Kinder**).
+- Die Liste zeigt die Tickets unter der Personenzahl; über ✏️ sind sie änderbar. Wechsel auf „Gruppe“ entfernt `tickets`.
+- Regel: `tickets` ist beim Anlegen und Bearbeiten erlaubt und muss eine Map sein.
+
+## Interaktive Lektionen (Schulungsmodus)
+
+Im Schulungsmodus erscheint unten links der Knopf **„🎓 Lektionen“**. Vier Lektionen führen neue Kolleg:innen Schritt für Schritt durch die App: 1 Zählen, 2 Reservierungen (inkl. Online-Tickets), 3 Auslastung & „Vollbesetzt“, 4 Wissens-Check (Quiz).
+- Aufgaben werden **automatisch erkannt** (die App vergleicht den Zustand der Übungsfahrt vor und nach der Aktion); jeder Schritt lässt sich überspringen.
+- Fortschritt je Gerät im Browser (`localStorage`, Schlüssel `kb_lernen_v1`); keine Daten in Firestore.
+- Inhalte stehen in **`lektionen.js`** und lassen sich dort ohne weiteren Code ergänzen (Schritt-Typen `info`, `aktion` mit `check`, `quiz`).
+- Neue Datei: `lektionen.js` muss mit hochgeladen werden.
+
+## Sonderzüge ohne Lambrecht-Reserve
+
+Bei Fahrten mit `zug: "sonderzug"` wird die Platzreserve für Lambrecht nicht von „Frei“ abgezogen (Frei/Warnstufen/Vollbesetzt rechnen dann nur mit Fahrgästen und Reservierungen).
+
+## App installieren (PWA)
+
+Unten rechts erscheint der Knopf **„📲 App installieren“** (nur im Browser, nicht in der installierten App). Android/Chrome/Edge: Installieren per Klick (`beforeinstallprompt`). iPhone/iPad: Hinweis „Teilen → Zum Home-Bildschirm“. Dafür gibt es `sw.js` (Service Worker, Netzwerk zuerst – Updates kommen sofort an; der Zwischenspeicher dient nur als Notnagel) und das bestehende `manifest.json`. Neue Datei: `sw.js` muss mit hochgeladen werden.
+
+## Fahrtag mit allen Zügen (D3–D6)
+
+„+ Neuen Fahrtag anlegen“ erzeugt pro Fahrtag **vier Fahrten** `fahrten/{YYYY-MM-DD}_d3 … _d6` (optional `_sonderzug`) mit derselben Wagenauswahl/Sitzplatzzahl; bereits vorhandene Dokumente bleiben unverändert. Das **Datenmodell ist unverändert** (ein Dokument je Zug), Kassenapp und Ticketshop arbeiten also wie bisher. Die Liste „Zug auswählen“ gruppiert nach Fahrtag mit einem Knopf je Zug; fehlende Züge (ältere Tage) lassen sich per „+ D4 anlegen“ ergänzen (Wagen/Sitzplätze vom ersten vorhandenen Zug). Löschen (🗑) löscht den ganzen Fahrtag mit allen Zügen. Vorreservierungen beim Anlegen entfallen – Reservierungen werden im gewählten Zug erfasst.

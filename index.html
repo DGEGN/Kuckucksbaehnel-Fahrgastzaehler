@@ -168,8 +168,8 @@
     </div>
 
     <div class="trip-section">
-      <h2 class="trip-heading">Fahrt beitreten</h2>
-      <p class="trip-hint">Bereits angelegte Fahrt antippen und direkt mitzählen bzw. ansehen.</p>
+      <h2 class="trip-heading">Zug auswählen</h2>
+      <p class="trip-hint">Tippe bei deinem Fahrtag auf den Zug, den du zählst bzw. ansehen möchtest.</p>
       <div id="existingTripsList" class="trip-list">
         <p class="trip-empty">Lade Fahrten…</p>
       </div>
@@ -177,7 +177,7 @@
 
     <div class="setup-divider" id="newTripDivider"><span>oder</span></div>
 
-    <button type="button" id="toggleNewTrip" class="link-btn toggle-new-trip">+ Neue Fahrt anlegen</button>
+    <button type="button" id="toggleNewTrip" class="link-btn toggle-new-trip">+ Neuen Fahrtag anlegen</button>
 
     <div id="newTripForm" class="new-trip-form hidden">
       <div class="field">
@@ -185,20 +185,12 @@
         <input type="date" id="fahrtag" required>
       </div>
 
-      <div class="field">
-        <label>Zug</label>
-        <div class="toggle-group toggle-group-wrap" id="zugGroup">
-          <button type="button" class="toggle-btn" data-zug="d3">D3</button>
-          <button type="button" class="toggle-btn" data-zug="d4">D4</button>
-          <button type="button" class="toggle-btn" data-zug="d5">D5</button>
-          <button type="button" class="toggle-btn" data-zug="d6">D6</button>
-          <button type="button" class="toggle-btn" data-zug="sonderzug">Sonderzug</button>
-        </div>
-      </div>
+      <p class="field-hint">Es werden automatisch alle vier Züge <strong>D3, D4, D5 und D6</strong> für diesen Fahrtag angelegt. Beim Beitreten wählst du dann aus, welchen Zug du zählst.</p>
+      <label class="check-row"><input type="checkbox" id="withSonderzug"> Zusätzlich einen <strong>Sonderzug</strong> anlegen</label>
 
       <div class="field">
         <label>Wagen auswählen</label>
-        <p class="field-hint">Tippe alle Wagen an, die heute im Zug mitfahren – die Sitzplatzzahl wird automatisch summiert.</p>
+        <p class="field-hint">Tippe alle Wagen an, die heute mitfahren – gilt zunächst für alle Züge dieses Tages. Je Zug lässt sich das später über „Sitzplätze / Wagen nachträglich bearbeiten“ anpassen.</p>
         <div id="wagenGrid" class="wagen-grid"></div>
         <div class="wagen-total">
           <span>Sitzplätze gesamt</span>
@@ -213,23 +205,7 @@
         </div>
       </div>
 
-      <div class="field">
-        <label>Vorreservierte Gruppen <span class="opt">(optional)</span></label>
-        <p class="field-hint">Gruppen, die für diesen Zug schon angemeldet sind. Lassen sich auch später noch ergänzen.</p>
-        <ul id="newTripReservationsList" class="reservations-list">
-          <li class="activity-empty">Noch keine Reservierung hinzugefügt.</li>
-        </ul>
-        <div class="reservation-add-row">
-          <select id="newTripResArt" class="res-art-select" aria-label="Art der Reservierung"><option value="gruppe">Gruppe</option><option value="online">Online (pretix)</option></select>
-      <input type="text" id="newTripResName" placeholder="Gruppenname" maxlength="40">
-          <input type="number" id="newTripResAnzahl" placeholder="Erwachsene" min="0" step="1" inputmode="numeric">
-          <input type="number" id="newTripResKinder" placeholder="Kinder" min="0" step="1" inputmode="numeric">
-      <div id="newTripResTickets" class="res-tickets hidden"></div>
-          <button type="button" id="newTripResAdd" class="btn btn-ghost btn-small">+ Hinzufügen</button>
-        </div>
-      </div>
-
-      <button id="startBtn" class="btn btn-brass btn-block">Fahrt anlegen und starten</button>
+      <button id="startBtn" class="btn btn-brass btn-block">Fahrtag mit allen Zügen anlegen</button>
     </div>
 
     <button type="button" id="setupBackToRole" class="link-btn toggle-new-trip">‹ Andere Rolle wählen</button>
@@ -672,6 +648,6 @@
 
 <div id="toast" class="toast"></div>
 
-<script type="module" src="app.js?v=20261217b"></script>
+<script type="module" src="app.js?v=20261219a"></script>
 </body>
 </html>
