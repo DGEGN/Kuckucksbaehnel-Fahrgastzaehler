@@ -852,9 +852,8 @@ function enterSetupForRole(rolle) {
   else openAdminBtn.classList.add("hidden");
 
   // Betrachter legen keine neuen Fahrten an, nur bestehende ansehen
-  newTripDivider.classList.toggle("hidden", !istBearbeiter);
-  toggleNewTripBtn.classList.toggle("hidden", !istBearbeiter);
-  if (!istBearbeiter) setNewTripVisible(false);
+  setupIstBearbeiter = istBearbeiter;
+  fahrtAnlegenSichtbar();
   schulungToggleBtn?.closest(".schulung-box")?.classList.toggle("hidden", !istBearbeiter);
 
   let saved = null;
@@ -1079,6 +1078,16 @@ const schulungToggleBtn = el("schulungToggle");
 const schulungResetBtn = el("schulungReset");
 const schulungBanner = el("schulungBanner");
 
+// Fahrten werden im Echtbetrieb nur noch im Dienstplan angelegt. Neue Fahrtage gibt es hier nur in der Schulung (Übungsdaten).
+let setupIstBearbeiter = false;
+function fahrtAnlegenSichtbar() {
+  const darf = setupIstBearbeiter && schulungAktiv;
+  newTripDivider.classList.toggle("hidden", !darf);
+  toggleNewTripBtn.classList.toggle("hidden", !darf);
+  if (!darf) setNewTripVisible(false);
+  el("tripHinweis")?.classList.toggle("hidden", !(setupIstBearbeiter && !schulungAktiv));
+}
+
 function renderSchulungUi() {
   document.body.classList.toggle("schulung", schulungAktiv);
   schulungBanner?.classList.toggle("hidden", !schulungAktiv);
@@ -1089,6 +1098,7 @@ function renderSchulungUi() {
     schulungToggleBtn.classList.toggle("is-on", schulungAktiv);
   }
   schulungResetBtn?.classList.toggle("hidden", !schulungAktiv);
+  fahrtAnlegenSichtbar();
   if (typeof lernRender === "function") lernRender();
 }
 
